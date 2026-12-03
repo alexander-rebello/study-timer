@@ -82,7 +82,6 @@ export function initLeaderboard(
   const applyView = (): void => {
     show(board, !joinMode());
     show(join, joinMode());
-    show(periodSelect, !joinMode());
   };
 
   const load = (): void => {

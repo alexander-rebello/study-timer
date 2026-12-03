@@ -976,13 +976,15 @@ option {
 .head-tools {
   display: flex;
   align-items: center;
-  gap: 4px;
 }
 /* A thin pipe shows that the view switch and the time range are separate controls. */
 .mini-seg:not(.hidden) + .range-select {
-  margin-left: 4px;
+  /* The buttons carry 6px of padding, so 2px more makes 8px on each side of the pipe. */
+  margin-left: 2px;
   padding-left: 8px;
   border-left: 1px solid var(--line);
+  /* Left-aligned so the gap after the pipe stays 8px whichever period is shown. */
+  text-align: left;
   border-radius: 0 6px 6px 0;
 }
 
