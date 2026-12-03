@@ -19,8 +19,3 @@ export function phaseChanged(
     previous.phase !== next.phase
   );
 }
-
-export const POMODORO_PRESETS: readonly { focusMin: number; breakMin: number }[] = [
-  { focusMin: 25, breakMin: 5 },
-  { focusMin: 50, breakMin: 10 },
-];

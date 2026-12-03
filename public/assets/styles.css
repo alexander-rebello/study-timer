@@ -2,22 +2,59 @@
    the profile page forces one through html[data-theme]. */
 :root {
   color-scheme: dark;
+  /* Palette inputs: the active palette overrides these via html[data-palette]. */
+  --accent-dark: #ffab2e;
+  --accent-light: #b05a00;
+  --ink-light: #1f1a13;
+  --glow-rgb: 255 171 46;
+  --break-dark: #63dcb4;
+  --break-light: #0f7a5c;
+
   --bg: #0a0908;
   --panel: #15110e;
   --line: #2b251e;
   --text: #ece4d6;
   --muted: #8e8374;
-  --accent: #ffab2e;
-  --digit: #ffab2e;
-  --glow: rgb(255 171 46 / 0.42);
+  --accent: var(--accent-dark);
+  --digit: var(--accent-dark);
+  --glow: rgb(var(--glow-rgb) / 0.42);
   --ghost: 0.07;
   --on-accent: #1a1204;
   --danger: #ff6f5e;
   --ok: #5bd38a;
-  --break: #63dcb4;
+  --break: var(--break-dark);
   --ui: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --row: 40px;
+  --control: 44px;
+}
+:root[data-palette='mint'] {
+  --accent-dark: #4ade9a;
+  --accent-light: #0b7a4f;
+  --ink-light: #10211a;
+  --glow-rgb: 74 222 154;
+  --break-dark: #ffc15a;
+  --break-light: #9a5b00;
+}
+:root[data-palette='ice'] {
+  --accent-dark: #6cc4ff;
+  --accent-light: #0a67a8;
+  --ink-light: #0f1c26;
+  --glow-rgb: 108 196 255;
+  --break-dark: #ffc15a;
+  --break-light: #9a5b00;
+}
+:root[data-palette='rose'] {
+  --accent-dark: #ff7a9c;
+  --accent-light: #b3254f;
+  --ink-light: #261016;
+  --glow-rgb: 255 122 156;
+}
+:root[data-palette='violet'] {
+  --accent-dark: #b49cff;
+  --accent-light: #5b3fc0;
+  --ink-light: #171226;
+  --glow-rgb: 180 156 255;
 }
 :root[data-theme='light'] {
   color-scheme: light;
@@ -26,14 +63,14 @@
   --line: #ddd5c6;
   --text: #241e16;
   --muted: #6f6556;
-  --accent: #b05a00;
-  --digit: #1f1a13;
+  --accent: var(--accent-light);
+  --digit: var(--ink-light);
   --glow: transparent;
   --ghost: 0.08;
   --on-accent: #ffffff;
   --danger: #c0352a;
   --ok: #1f8a4c;
-  --break: #0f7a5c;
+  --break: var(--break-light);
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme='dark']) {
@@ -43,14 +80,14 @@
     --line: #ddd5c6;
     --text: #241e16;
     --muted: #6f6556;
-    --accent: #b05a00;
-    --digit: #1f1a13;
+    --accent: var(--accent-light);
+    --digit: var(--ink-light);
     --glow: transparent;
     --ghost: 0.08;
     --on-accent: #ffffff;
     --danger: #c0352a;
     --ok: #1f8a4c;
-    --break: #0f7a5c;
+    --break: var(--break-light);
   }
 }
 
@@ -207,7 +244,7 @@ html[data-page='timer'] .page-profile {
 
 /* ---- Controls ---- */
 .btn {
-  min-height: 44px;
+  height: var(--control);
   padding: 0 18px;
   border-radius: 12px;
   border: 1px solid var(--line);
@@ -255,7 +292,7 @@ input:disabled {
 }
 input,
 select {
-  height: 44px;
+  height: var(--control);
   min-width: 0;
   padding: 0 12px;
   border-radius: 12px;
@@ -304,13 +341,13 @@ input::placeholder {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
+  height: var(--control);
   padding: 3px;
   border-radius: 12px;
   background: var(--panel);
   border: 1px solid var(--line);
 }
 .seg button {
-  height: 34px;
   border: 0;
   border-radius: 9px;
   background: none;
@@ -322,6 +359,10 @@ input::placeholder {
   background: var(--line);
   color: var(--accent);
 }
+option {
+  background: var(--panel);
+  color: var(--text);
+}
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -329,50 +370,59 @@ input::placeholder {
   list-style: none;
 }
 .chip {
-  min-height: 40px;
-  padding: 0 14px;
+  position: relative;
+  display: inline-flex;
+  height: var(--control);
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--panel);
   color: var(--text);
-  font: 600 14px var(--ui);
-  cursor: pointer;
 }
 .chip.active {
   border-color: var(--accent);
   color: var(--accent);
 }
-.chip-group {
-  display: inline-flex;
-  align-items: center;
-  padding: 0;
-  cursor: default;
-}
-.chip-group > .chip {
+.chip-main {
+  padding: 0 16px;
   border: 0;
+  border-radius: 999px;
   background: none;
-  border-radius: 999px 0 0 999px;
-}
-.chip-group > .chip.active {
-  color: var(--accent);
-}
-li.chip-group {
-  padding-left: 14px;
-}
-.chip-name {
-  max-width: 14ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.chip-x {
-  width: 36px;
-  height: 38px;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font: 18px var(--ui);
+  color: inherit;
+  font: 600 14px var(--ui);
   cursor: pointer;
+}
+/* The remove button sits in the pill's top-right corner and only shows on hover or focus. */
+.chip-x {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--muted);
+  font: 14px/1 var(--ui);
+  opacity: 0;
+  cursor: pointer;
+}
+.chip:hover .chip-x,
+.chip:focus-within .chip-x {
+  opacity: 1;
+}
+.chip-x:hover {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+/* Touch screens have no hover, so the button stays visible there. */
+@media (hover: none) {
+  .chip-x {
+    opacity: 1;
+  }
 }
 
 /* ---- Timer page: [personal panel] [timer] [room panel] ---- */
@@ -405,6 +455,30 @@ li.chip-group {
 .panel-right {
   grid-column: 3;
 }
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+/* A select dressed as a quiet label: present for those who look for it, invisible otherwise. */
+.range-select {
+  appearance: none;
+  height: auto;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: 11px var(--mono);
+  text-align: right;
+  opacity: 0.5;
+  cursor: pointer;
+}
+.range-select:hover,
+.range-select:focus-visible {
+  opacity: 1;
+}
 .panel-title {
   font: 600 11px var(--mono);
   letter-spacing: 0.14em;
@@ -431,20 +505,20 @@ li.chip-group {
   gap: 12px;
 }
 @media (min-width: 1000px) {
+  /* Flush with the window edges; the grid keeps the timer column centred whether or not they show. */
   .panel {
-    width: min(100%, 360px);
-    margin: 4px 16px 16px;
-    border: 1px solid var(--line);
-    border-radius: 16px;
+    width: min(100%, 340px);
+    padding: 16px 20px;
     background: var(--panel);
   }
   .panel-left {
-    justify-self: end;
+    justify-self: start;
+    border-right: 1px solid var(--line);
   }
   .panel-right {
-    justify-self: start;
+    justify-self: end;
+    border-left: 1px solid var(--line);
   }
-  .panel select,
   .panel .seg {
     background: var(--bg);
   }
@@ -510,6 +584,51 @@ li.chip-group {
 .clock.break {
   --digit: var(--break);
 }
+.clock[data-style='flat'] {
+  --ghost: 0.12;
+}
+.clock[data-style='flat'] svg {
+  filter: none;
+}
+.analog .face {
+  fill: var(--panel);
+  stroke: var(--line);
+  stroke-width: 2;
+}
+.analog .tick {
+  stroke: var(--muted);
+  stroke-width: 1.2;
+  opacity: 0.6;
+}
+.analog .tick.major {
+  stroke: var(--text);
+  stroke-width: 2.4;
+  opacity: 0.9;
+}
+.analog .hand {
+  stroke: var(--digit);
+  stroke-linecap: round;
+}
+.analog .hand.hour {
+  stroke-width: 5;
+}
+.analog .hand.minute {
+  stroke-width: 3.5;
+}
+.analog .hand.second {
+  stroke: var(--accent);
+  stroke-width: 1.6;
+}
+.clock.break .analog .hand.second {
+  stroke: var(--digit);
+}
+.analog .hub {
+  fill: var(--accent);
+}
+.analog .readout {
+  font: 600 13px var(--mono);
+  fill: var(--muted);
+}
 .clock:not(.running) svg {
   filter: none;
 }
@@ -560,15 +679,6 @@ li.chip-group {
   flex: 1;
   max-width: 130px;
 }
-.subject-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.subject-row select {
-  flex: 1;
-}
-
 /* ---- Panels: personal stats ---- */
 .goal-head {
   display: flex;
@@ -593,26 +703,12 @@ li.chip-group {
 .goal:not(.has-goal) .goal-bar {
   display: none;
 }
-.summary-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 .summary {
-  flex: 1;
   min-width: 0;
   font-size: 14px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.summary-row select {
-  height: 34px;
-  width: 38%;
-  font-size: 13px;
-}
-.summary-row .link {
-  padding: 4px;
 }
 .chart-wrap {
   flex: 1;
@@ -691,64 +787,6 @@ li.chip-group {
   pointer-events: none;
   z-index: 1;
 }
-.table-wrap {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-}
-.data-table {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: collapse;
-  font-size: clamp(10px, 2.1dvh, 13px);
-}
-.data-table th,
-.data-table td {
-  text-align: left;
-  padding: 1px 4px;
-  border-bottom: 1px solid var(--line);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.data-table th:last-child,
-.data-table td:last-child {
-  text-align: right;
-  width: 5.5em;
-  font-variant-numeric: tabular-nums;
-}
-.breakdown {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.breakdown-row {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 8px;
-  font-size: 13px;
-  padding-bottom: 6px;
-}
-.breakdown-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.breakdown-time {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-.breakdown-bar {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--accent);
-}
-
 /* ---- Panels: room ---- */
 .presence-wrap {
   max-height: 2.9em;
@@ -901,7 +939,12 @@ li.chip-group {
   align-items: center;
   gap: 12px;
 }
-.theme-row .seg {
+.theme-row .label {
+  flex: none;
+  width: 64px;
+}
+.theme-row .seg,
+.theme-row select {
   flex: 1;
 }
 .danger-row {
@@ -943,21 +986,13 @@ li.chip-group {
 @media (max-height: 620px) {
   :root {
     --row: 34px;
+    --control: 40px;
   }
   .panel,
   .settings,
   .stack,
   .card {
     gap: 8px;
-  }
-  .chip {
-    min-height: 36px;
-  }
-  .btn,
-  input,
-  select {
-    min-height: 40px;
-    height: 40px;
   }
   .controls .btn {
     min-height: 46px;

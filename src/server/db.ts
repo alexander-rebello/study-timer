@@ -57,6 +57,12 @@ const MIGRATIONS: readonly string[] = [
   ALTER TABLE users ADD COLUMN daily_goal_min INTEGER;
   ALTER TABLE users ADD COLUMN active_subject_id INTEGER REFERENCES subjects (id) ON DELETE SET NULL;
   ALTER TABLE study_segments ADD COLUMN subject_id INTEGER REFERENCES subjects (id) ON DELETE SET NULL;`,
+  // Subjects were removed. SQLite cannot drop columns that carry foreign keys, so the schema stays
+  // and the data is cleared; nothing reads or writes these columns any more.
+  `UPDATE study_segments SET subject_id = NULL;
+  UPDATE users SET active_subject_id = NULL;
+  DELETE FROM subjects;
+  ALTER TABLE users ADD COLUMN settings TEXT;`,
 ];
 
 /**

@@ -1,3 +1,5 @@
+import type { UserSettings } from './settings.ts';
+
 export interface UserInfo {
   email: string;
   nickname: string;
@@ -15,31 +17,12 @@ export interface GoalResponse {
   bestStreak: number;
 }
 
-export interface Subject {
-  id: number;
-  name: string;
-}
-
-export interface SubjectsResponse {
-  subjects: Subject[];
-  activeId: number | null;
-}
-
-export const SUBJECT_MAX_LENGTH = 30;
-export const SUBJECT_LIMIT = 30;
-export const SUBJECT_PATTERN = /^[\p{L}\p{N} _.&+#/()-]+$/u;
-
-export interface SubjectTotal {
-  /** Null groups time that has no subject. */
-  id: number | null;
-  name: string;
-  ms: number;
-}
-
 export interface MeResponse {
   user: UserInfo | null;
   /** False when the server has no way to send login emails; the UI then hides accounts. */
   authEnabled: boolean;
+  /** Saved preferences of the signed-in user; null before they first save any. */
+  settings: UserSettings | null;
 }
 
 export const GRANULARITIES = ['day', 'week', 'month', 'year'] as const;
@@ -61,11 +44,8 @@ export interface HistoryBucket {
 
 export interface HistoryResponse {
   granularity: Granularity;
-  /** Buckets restricted to the requested subject, or all time when no filter was given. */
   buckets: HistoryBucket[];
   totalMs: number;
-  /** Time per subject over the whole range, ignoring the filter. */
-  subjects: SubjectTotal[];
 }
 
 export const LEADERBOARD_PERIODS = ['day', 'week', 'month', 'all'] as const;

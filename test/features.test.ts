@@ -5,7 +5,6 @@ import type {
   HistoryResponse,
   LeaderboardResponse,
   MeResponse,
-  SubjectsResponse,
 } from '../src/shared/api.ts';
 import { Browser, startServer, type TestServer } from './helpers.ts';
 
@@ -243,110 +242,55 @@ describe('daily goal and streaks', () => {
   });
 });
 
-describe('subjects', () => {
+describe('settings', () => {
   let server: TestServer;
-  let ada: Browser;
   before(async () => {
     server = await startServer({ startMs: NOON });
-    ada = await person(server, 'Ada');
   });
   after(() => server.stop());
 
-  const subjects = async (): Promise<SubjectsResponse> =>
-    json<SubjectsResponse>(await ada.fetch('/api/subjects'));
-
-  it('creates, validates and lists subjects', async () => {
-    const maths = await json<{ subject: { id: number } }>(
-      await ada.json('POST', '/api/subjects', { name: '  Maths ' }),
-    );
-    assert.ok(maths.subject.id > 0);
-    assert.equal((await ada.json('POST', '/api/subjects', { name: 'Art' })).status, 200);
-    assert.equal((await ada.json('POST', '/api/subjects', { name: 'MATHS' })).status, 409);
-    for (const bad of ['', '<b>', 'x'.repeat(31), 5]) {
-      assert.equal(
-        (await ada.json('POST', '/api/subjects', { name: bad })).status,
-        400,
-        String(bad),
-      );
-    }
-    assert.deepEqual(
-      (await subjects()).subjects.map((s) => s.name),
-      ['Art', 'Maths'],
-    );
+  it('reports no saved settings until the user saves some', async () => {
+    const ada = await person(server, 'Ada');
+    assert.equal((await json<MeResponse>(await ada.fetch('/api/me'))).settings, null);
   });
 
-  it('keeps subjects private and requires sign-in', async () => {
-    assert.equal((await new Browser(server.base).fetch('/api/subjects')).status, 401);
-    const other = await person(server, 'Bob');
-    assert.deepEqual(
-      (await json<SubjectsResponse>(await other.fetch('/api/subjects'))).subjects,
-      [],
-    );
-    const adasId = (await subjects()).subjects[0]?.id;
-    assert.equal((await other.json('PUT', '/api/subjects/active', { id: adasId })).status, 404);
-    assert.equal(
-      (await other.fetch(`/api/subjects/${String(adasId)}`, { method: 'DELETE' })).status,
-      404,
-    );
+  it('saves sanitised settings per account and returns them with /api/me', async () => {
+    const ada = await person(server, 'Ada2');
+    const bob = await person(server, 'Bob2');
+    const res = await ada.json('PUT', '/api/settings', {
+      palette: 'rose',
+      clock: 'analog',
+      theme: 'bogus',
+      timerPresets: [10, 10, 0, 25],
+    });
+    assert.equal(res.status, 200);
+    const me = await json<MeResponse>(await ada.fetch('/api/me'));
+    assert.ok(me.settings);
+    assert.equal(me.settings.palette, 'rose');
+    assert.equal(me.settings.clock, 'analog');
+    assert.equal(me.settings.theme, 'system');
+    assert.deepEqual(me.settings.timerPresets, [10, 25]);
+    assert.equal((await json<MeResponse>(await bob.fetch('/api/me'))).settings, null);
   });
 
-  it('tags study time with the active subject and filters history by it', async () => {
-    const list = (await subjects()).subjects;
-    const art = list.find((s) => s.name === 'Art');
-    const maths = list.find((s) => s.name === 'Maths');
-    assert.ok(art && maths);
-
-    await ada.json('PUT', '/api/subjects/active', { id: art.id });
-    assert.equal((await subjects()).activeId, art.id);
-
-    const stream = await ada.subscribe('/api/events/tagged');
-    await stream.next();
-    await ada.json('POST', '/api/room/tagged', { action: 'start' });
-    await stream.next();
-    server.advance(5 * MIN);
-    await ada.json('PUT', '/api/subjects/active', { id: maths.id });
-    server.advance(5 * MIN);
-    await ada.json('POST', '/api/room/tagged', { action: 'pause' });
-    await stream.next();
-    stream.close();
-
-    const all = await json<HistoryResponse>(await ada.fetch('/api/history?granularity=day&tz=UTC'));
-    assert.equal(all.totalMs, 10 * MIN);
-    assert.deepEqual(all.subjects.map((s) => [s.name, s.ms]).sort(), [
-      ['Art', 5 * MIN],
-      ['Maths', 5 * MIN],
-    ]);
-
-    const onlyMaths = await json<HistoryResponse>(
-      await ada.fetch(`/api/history?granularity=day&tz=UTC&subject=${String(maths.id)}`),
-    );
-    assert.equal(onlyMaths.totalMs, 5 * MIN);
-    assert.equal(onlyMaths.subjects.length, 2, 'the breakdown ignores the filter');
-    const none = await json<HistoryResponse>(
-      await ada.fetch('/api/history?granularity=day&tz=UTC&subject=none'),
-    );
-    assert.equal(none.totalMs, 0);
-    assert.equal((await ada.fetch('/api/history?granularity=day&tz=UTC&subject=abc')).status, 400);
+  it('keeps an emptied suggestion list', async () => {
+    const ada = await person(server, 'Ada3');
+    await ada.json('PUT', '/api/settings', { timerPresets: [], pomodoroPresets: [] });
+    const me = await json<MeResponse>(await ada.fetch('/api/me'));
+    assert.ok(me.settings);
+    assert.deepEqual(me.settings.timerPresets, []);
+    assert.deepEqual(me.settings.pomodoroPresets, []);
   });
 
-  it('turns time into "No subject" when a subject is deleted, and clears it if active', async () => {
-    const maths = (await subjects()).subjects.find((s) => s.name === 'Maths');
-    assert.ok(maths);
-    assert.equal(
-      (await ada.fetch(`/api/subjects/${String(maths.id)}`, { method: 'DELETE' })).status,
-      200,
-    );
-    assert.equal((await subjects()).activeId, null);
-    const history = await json<HistoryResponse>(
-      await ada.fetch('/api/history?granularity=day&tz=UTC'),
-    );
-    assert.deepEqual(
-      history.subjects.map((s) => [s.id, s.name, s.ms]).sort(),
-      [
-        [null, 'No subject', 5 * MIN],
-        [(await subjects()).subjects[0]?.id, 'Art', 5 * MIN],
-      ].sort(),
-    );
+  it('requires sign-in and an object body', async () => {
+    assert.equal((await new Browser(server.base).json('PUT', '/api/settings', {})).status, 401);
+    const ada = await person(server, 'Ada4');
+    assert.equal((await ada.json('PUT', '/api/settings', 'text')).status, 400);
+  });
+
+  it('no longer serves subjects', async () => {
+    const ada = await person(server, 'Ada5');
+    assert.equal((await ada.fetch('/api/subjects')).status, 404);
   });
 });
 
@@ -395,7 +339,7 @@ describe('account deletion', () => {
   it('requires the email as confirmation and removes everything about the person', async () => {
     const ada = await person(server, 'Ada');
     const bob = await person(server, 'Bob');
-    await ada.json('POST', '/api/subjects', { name: 'Maths' });
+    await ada.json('PUT', '/api/settings', { palette: 'mint' });
     await study(server, ada, 'bye', 10);
     await study(server, bob, 'bye', 5);
     const board = (): Promise<Response> => bob.fetch('/api/leaderboard/bye?period=all&tz=UTC');
@@ -424,10 +368,7 @@ describe('account deletion', () => {
     const again = await person(server, 'Ada');
     const me = await json<MeResponse>(await again.fetch('/api/me'));
     assert.equal(me.user?.nickname, 'Ada');
-    assert.deepEqual(
-      (await json<SubjectsResponse>(await again.fetch('/api/subjects'))).subjects,
-      [],
-    );
+    assert.equal(me.settings, null, 'settings do not survive deletion');
     assert.equal(
       (await json<HistoryResponse>(await again.fetch('/api/history?granularity=day&tz=UTC')))
         .totalMs,

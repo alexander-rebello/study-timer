@@ -237,7 +237,7 @@ describe('accounts', () => {
   it('registers and signs in with an emailed code, then supports logout', async () => {
     const browser = new Browser(server.base);
     const anonymous = (await (await browser.fetch('/api/me')).json()) as MeResponse;
-    assert.deepEqual(anonymous, { user: null, authEnabled: true });
+    assert.deepEqual(anonymous, { user: null, authEnabled: true, settings: null });
 
     await browser.signIn(server, 'Eve@Example.com');
     const me = (await (await browser.fetch('/api/me')).json()) as MeResponse;
@@ -325,7 +325,7 @@ describe('accounts', () => {
     try {
       const browser = new Browser(plain.base);
       const me = (await (await browser.fetch('/api/me')).json()) as MeResponse;
-      assert.deepEqual(me, { user: null, authEnabled: false });
+      assert.deepEqual(me, { user: null, authEnabled: false, settings: null });
       assert.equal(
         (await browser.json('POST', '/api/auth/request', { email: 'a@example.com' })).status,
         503,

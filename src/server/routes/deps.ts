@@ -7,7 +7,6 @@ import type { StaticFile } from '../static.ts';
 import type { RoomStore } from '../store.ts';
 import type { StudyTracker } from '../study.ts';
 import type { StudyStore } from '../study-store.ts';
-import type { SubjectStore } from '../subjects.ts';
 import type { UserStore } from '../users.ts';
 
 /** Everything route handlers need, assembled once in createApp. */
@@ -15,7 +14,6 @@ export interface RouteDeps {
   clock: () => number;
   store: RoomStore;
   users: UserStore;
-  subjects: SubjectStore;
   study: StudyStore;
   /** Null when no mail transport is configured; accounts are then disabled. */
   auth: AuthService | null;

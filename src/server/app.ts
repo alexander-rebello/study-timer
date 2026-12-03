@@ -16,7 +16,6 @@ import { loadStatic, type StaticFile } from './static.ts';
 import type { RoomStore } from './store.ts';
 import { StudyTracker } from './study.ts';
 import type { StudyStore } from './study-store.ts';
-import type { SubjectStore } from './subjects.ts';
 import type { UserStore } from './users.ts';
 
 const DEFAULT_ROOM_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -27,7 +26,6 @@ const HOUR_MS = 60 * 60 * 1000;
 export interface AppOptions {
   store: RoomStore;
   users: UserStore;
-  subjects: SubjectStore;
   study: StudyStore;
   /** Null disables accounts: the timer keeps working but nobody can sign in. */
   mailer: Mailer | null;
@@ -81,7 +79,6 @@ export function createApp(options: AppOptions): App {
     clock,
     store: options.store,
     users: options.users,
-    subjects: options.subjects,
     study: options.study,
     auth,
     sessions: new Sessions(auth),

@@ -6,7 +6,6 @@ import { openDatabase } from './db.ts';
 import { consoleMailer, createSmtpMailer, type Mailer } from './mailer.ts';
 import { RoomStore } from './store.ts';
 import { StudyStore } from './study-store.ts';
-import { SubjectStore } from './subjects.ts';
 import { UserStore } from './users.ts';
 
 const ROOM_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -33,7 +32,6 @@ function chooseMailer(): Mailer | null {
 const app = createApp({
   store,
   users,
-  subjects: new SubjectStore(db),
   study: new StudyStore(db),
   mailer: chooseMailer(),
   staticDir: config.staticDir,

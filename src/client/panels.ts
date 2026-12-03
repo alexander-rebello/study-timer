@@ -7,10 +7,11 @@ interface SideElements {
   toggle: HTMLButtonElement;
 }
 
-const KEYS: Record<Side, string> = {
-  left: 'study_timer_panel_left',
-  right: 'study_timer_panel_right',
-};
+/** Which page the panels are on, and which of them start open there until the user chooses. */
+export interface PanelContext {
+  name: string;
+  defaultOpen: Record<Side, boolean>;
+}
 
 /**
  * The two side panels. On a wide screen they sit beside the timer and remember whether they
@@ -20,12 +21,19 @@ export class Panels {
   readonly #sides: Record<Side, SideElements>;
   readonly #store: KeyValueStore;
   readonly #narrow: MediaQueryList;
+  readonly #context: PanelContext;
   readonly #open: Record<Side, boolean> = { left: false, right: false };
   readonly #available: Record<Side, boolean> = { left: true, right: true };
   readonly #opened: Record<Side, (() => void)[]> = { left: [], right: [] };
   readonly #closed: Record<Side, (() => void)[]> = { left: [], right: [] };
 
-  constructor(sides: Record<Side, SideElements>, store: KeyValueStore, narrow: MediaQueryList) {
+  constructor(
+    sides: Record<Side, SideElements>,
+    store: KeyValueStore,
+    narrow: MediaQueryList,
+    context: PanelContext,
+  ) {
+    this.#context = context;
     this.#sides = sides;
     this.#store = store;
     this.#narrow = narrow;
@@ -67,17 +75,24 @@ export class Panels {
       const other = side === 'left' ? 'right' : 'left';
       this.set(other, false);
     }
-    if (byUser && !this.#narrow.matches) safeSet(this.#store, KEYS[side], open ? 'open' : 'closed');
+    if (byUser && !this.#narrow.matches)
+      safeSet(this.#store, this.#key(side), open ? 'open' : 'closed');
     this.#open[side] = open;
     this.#render(side);
   }
 
   #applyDefaults(): void {
     for (const side of ['left', 'right'] as const) {
-      const wide = !this.#narrow.matches;
-      this.#open[side] = wide && safeGet(this.#store, KEYS[side]) !== 'closed';
+      const saved = safeGet(this.#store, this.#key(side));
+      const preferred = saved === null ? this.#context.defaultOpen[side] : saved === 'open';
+      this.#open[side] = !this.#narrow.matches && preferred;
       this.#render(side);
     }
+  }
+
+  /** Personal and shared pages remember their choices separately, since they have different defaults. */
+  #key(side: Side): string {
+    return `study_timer_panel_${this.#context.name}_${side}`;
   }
 
   #render(side: Side): void {

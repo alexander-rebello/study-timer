@@ -1,18 +1,12 @@
-import type { Granularity, HistoryResponse } from '../shared/api.ts';
+import type { HistoryResponse } from '../shared/api.ts';
 import { el } from './dom.ts';
-import {
-  bucketLabel,
-  bucketRowLabel,
-  bucketTitle,
-  formatDuration,
-  niceCeilingMs,
-} from './format.ts';
+import { bucketLabel, bucketTitle, formatDuration, niceCeilingMs } from './format.ts';
 
 const GRID_LINES = 3;
 
 /**
- * Bar chart of studied time per bucket. One series, so no legend: the dialog title names it.
- * Each column is a full-height hover/focus target; a table view carries the same numbers.
+ * Bar chart of studied time per bucket. One series, so no legend. Each column is a full-height
+ * hover/focus target that names its bucket and value, which also serves screen readers.
  */
 export function renderHistoryChart(
   container: HTMLElement,
@@ -75,32 +69,4 @@ export function renderHistoryChart(
   plot.append(columns, tooltip);
   chart.append(plot);
   container.replaceChildren(chart);
-}
-
-export function renderHistoryTable(
-  container: HTMLElement,
-  data: HistoryResponse,
-  locale?: string,
-): void {
-  const table = el('table', 'data-table');
-  const head = el('tr');
-  head.append(el('th', undefined, periodHeading(data.granularity)), el('th', undefined, 'Studied'));
-  const thead = el('thead');
-  thead.append(head);
-  table.append(thead);
-  const body = el('tbody');
-  for (const bucket of [...data.buckets].reverse()) {
-    const row = el('tr');
-    row.append(
-      el('td', undefined, bucketRowLabel(bucket.key, data.granularity, locale)),
-      el('td', undefined, formatDuration(bucket.ms)),
-    );
-    body.append(row);
-  }
-  table.append(body);
-  container.replaceChildren(table);
-}
-
-function periodHeading(granularity: Granularity): string {
-  return { day: 'Day', week: 'Week', month: 'Month', year: 'Year' }[granularity];
 }

@@ -17,8 +17,11 @@
       document.documentElement.dataset.page =
         location.pathname === '/profile' ? 'profile' : 'timer';
       try {
-        var theme = localStorage.getItem('study_timer_theme');
-        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+        var saved = JSON.parse(localStorage.getItem('study_timer_settings') || 'null') || {};
+        var root = document.documentElement;
+        if (saved.theme === 'light' || saved.theme === 'dark') root.dataset.theme = saved.theme;
+        if (/^[a-z]+$/.test(saved.palette || '')) root.dataset.palette = saved.palette;
+        if (/^[a-z]+$/.test(saved.clock || '')) root.dataset.clock = saved.clock;
       } catch (e) {}
     </script>
     <link rel="stylesheet" href="/assets/styles.css" />
@@ -99,7 +102,15 @@
 
       <div class="layout">
         <aside id="personalPanel" class="panel panel-left hidden" aria-label="Your study stats">
-          <h2 class="panel-title">You</h2>
+          <div class="panel-head">
+            <h2 class="panel-title">You</h2>
+            <select id="historyRange" class="range-select" aria-label="Time range">
+              <option value="day">14 days</option>
+              <option value="week">12 weeks</option>
+              <option value="month">12 months</option>
+              <option value="year">5 years</option>
+            </select>
+          </div>
           <div id="personalSignedOut" class="panel-empty hidden">
             <p>Sign in to track your study time and streak.</p>
             <a class="btn primary" href="/profile">Sign in</a>
@@ -112,20 +123,8 @@
               </div>
               <div class="goal-bar" aria-hidden="true"><span id="goalFill"></span></div>
             </section>
-            <div id="historyTabs" class="seg" role="group" aria-label="Time range">
-              <button type="button" data-granularity="day" aria-pressed="true">Day</button>
-              <button type="button" data-granularity="week" aria-pressed="false">Week</button>
-              <button type="button" data-granularity="month" aria-pressed="false">Month</button>
-              <button type="button" data-granularity="year" aria-pressed="false">Year</button>
-            </div>
-            <div class="summary-row">
-              <p id="historySummary" class="summary"></p>
-              <select id="historySubject" aria-label="Subject filter"></select>
-              <button id="historyViewToggle" type="button" class="link">Table</button>
-            </div>
+            <p id="historySummary" class="summary"></p>
             <div id="historyChart" class="chart-wrap"></div>
-            <div id="historyTable" class="table-wrap hidden"></div>
-            <ul id="historyBreakdown" class="breakdown"></ul>
             <p id="historyError" class="msg error" role="alert"></p>
           </div>
         </aside>
@@ -141,11 +140,6 @@
           </section>
 
           <section class="settings" aria-label="Timer settings">
-            <div id="modeTabs" class="seg" role="group" aria-label="Mode">
-              <button type="button" data-mode="timer" aria-pressed="true">Timer</button>
-              <button type="button" data-mode="pomodoro" aria-pressed="false">Pomodoro</button>
-            </div>
-
             <div id="timerSettings" class="setting">
               <div id="presetPills" class="chips"></div>
               <form id="customForm" class="inline">
@@ -192,10 +186,10 @@
               </form>
             </div>
 
-            <label id="subjectRow" class="subject-row hidden">
-              <span class="label">Studying</span>
-              <select id="subjectSelect" aria-label="Subject you are studying"></select>
-            </label>
+            <div id="modeTabs" class="seg" role="group" aria-label="Mode">
+              <button type="button" data-mode="timer" aria-pressed="true">Timer</button>
+              <button type="button" data-mode="pomodoro" aria-pressed="false">Pomodoro</button>
+            </div>
           </section>
         </main>
 
@@ -323,25 +317,6 @@
           </div>
         </section>
 
-        <section id="subjectsCard" class="card hidden" aria-label="Subjects">
-          <label class="label" for="subjectList">Subjects</label>
-          <div class="inline wide">
-            <select id="subjectList" aria-label="Your subjects"></select>
-            <button id="subjectRemoveBtn" type="button" class="btn">Remove</button>
-          </div>
-          <form id="subjectForm" class="inline wide">
-            <input
-              id="subjectInput"
-              type="text"
-              maxlength="30"
-              placeholder="New subject"
-              aria-label="New subject"
-              required
-            />
-            <button type="submit" class="btn">Add</button>
-          </form>
-        </section>
-
         <section class="card" aria-label="Preferences">
           <div class="switches">
             <label class="switch">
@@ -353,6 +328,14 @@
               <span>Notifications</span>
             </label>
           </div>
+          <label class="theme-row">
+            <span class="label">Watch</span>
+            <select id="clockSelect" aria-label="Watch type"></select>
+          </label>
+          <label class="theme-row">
+            <span class="label">Palette</span>
+            <select id="paletteSelect" aria-label="Color palette"></select>
+          </label>
           <div class="theme-row">
             <span class="label">Theme</span>
             <div id="themeTabs" class="seg" role="group" aria-label="Theme">
@@ -373,7 +356,7 @@
           </div>
           <form id="deleteForm" class="stack hidden">
             <p>
-              This permanently deletes your account, study history and subjects. Type your email to
+              This permanently deletes your account, settings and study history. Type your email to
               confirm.
             </p>
             <div class="inline wide">

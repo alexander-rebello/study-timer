@@ -1,7 +1,7 @@
-import { getTheme } from './settings.ts';
-import { applyTheme } from './theme.ts';
+import { readLocal } from './preferences.ts';
+import { applyAppearance } from './theme.ts';
 
-applyTheme(getTheme(localStorage));
+applyAppearance(readLocal(localStorage));
 
 // Two pages share one shell: the timer (personal at "/", shared at any other path) and /profile.
 if (location.pathname === '/profile') void import('./profile-page.ts');

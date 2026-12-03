@@ -1,14 +1,16 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
+import { parseSettings, type UserSettings } from '../shared/settings.ts';
 
 export interface User {
   id: number;
   email: string;
   nickname: string;
   dailyGoalMin: number | null;
-  activeSubjectId: number | null;
+  /** Null until the user first saves preferences; the client then uploads its local ones. */
+  settings: UserSettings | null;
 }
 
-const USER_COLUMNS = 'id, email, nickname, daily_goal_min, active_subject_id';
+const USER_COLUMNS = 'id, email, nickname, daily_goal_min, settings';
 
 export interface StoredCode {
   codeHash: string;
@@ -18,17 +20,31 @@ export interface StoredCode {
 
 function toUser(row: Record<string, unknown> | undefined): User | undefined {
   if (!row) return undefined;
-  const { id, email, nickname, daily_goal_min, active_subject_id } = row;
+  const { id, email, nickname, daily_goal_min, settings } = row;
   if (
     typeof id !== 'number' ||
     typeof email !== 'string' ||
     typeof nickname !== 'string' ||
     (daily_goal_min !== null && typeof daily_goal_min !== 'number') ||
-    (active_subject_id !== null && typeof active_subject_id !== 'number')
+    (settings !== null && typeof settings !== 'string')
   ) {
     throw new Error(`Corrupt user row: ${JSON.stringify(row)}`);
   }
-  return { id, email, nickname, dailyGoalMin: daily_goal_min, activeSubjectId: active_subject_id };
+  return {
+    id,
+    email,
+    nickname,
+    dailyGoalMin: daily_goal_min,
+    settings: settings === null ? null : parseStoredSettings(settings),
+  };
+}
+
+function parseStoredSettings(json: string): UserSettings {
+  try {
+    return parseSettings(JSON.parse(json));
+  } catch {
+    return parseSettings(null);
+  }
 }
 
 /** Persistence for accounts, one-time login codes, rate-limit bookkeeping and sessions. */
@@ -50,7 +66,7 @@ export class UserStore {
   readonly #findSession: StatementSync;
   readonly #deleteSession: StatementSync;
   readonly #setGoal: StatementSync;
-  readonly #setActiveSubject: StatementSync;
+  readonly #setSettings: StatementSync;
 
   constructor(db: DatabaseSync) {
     this.#db = db;
@@ -86,13 +102,13 @@ export class UserStore {
       'INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)',
     );
     this.#findSession = db.prepare(
-      `SELECT u.id, u.email, u.nickname, u.daily_goal_min, u.active_subject_id
+      `SELECT u.id, u.email, u.nickname, u.daily_goal_min, u.settings
        FROM sessions s JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = ? AND s.expires_at > ?`,
     );
     this.#deleteSession = db.prepare('DELETE FROM sessions WHERE token_hash = ?');
     this.#setGoal = db.prepare('UPDATE users SET daily_goal_min = ? WHERE id = ?');
-    this.#setActiveSubject = db.prepare('UPDATE users SET active_subject_id = ? WHERE id = ?');
+    this.#setSettings = db.prepare('UPDATE users SET settings = ? WHERE id = ?');
   }
 
   findByEmail(email: string): User | undefined {
@@ -112,7 +128,7 @@ export class UserStore {
   createUser(email: string, nickname: string, nicknameKey: string, now: number): User {
     const id = this.#insertUser.get(email, nickname, nicknameKey, now)?.id;
     if (typeof id !== 'number') throw new Error('User insert returned no id');
-    return { id, email, nickname, dailyGoalMin: null, activeSubjectId: null };
+    return { id, email, nickname, dailyGoalMin: null, settings: null };
   }
 
   setNickname(id: number, nickname: string, nicknameKey: string): void {
@@ -123,11 +139,11 @@ export class UserStore {
     this.#setGoal.run(minutes, id);
   }
 
-  setActiveSubject(id: number, subjectId: number | null): void {
-    this.#setActiveSubject.run(subjectId, id);
+  setSettings(id: number, settings: UserSettings): void {
+    this.#setSettings.run(JSON.stringify(settings), id);
   }
 
-  /** Deletes the account and, through foreign keys, its sessions, subjects and study time. */
+  /** Deletes the account and, through foreign keys, its sessions and study time. */
   deleteUser(id: number, email: string): void {
     this.#db.prepare('DELETE FROM users WHERE id = ?').run(id);
     this.#db.prepare('DELETE FROM login_codes WHERE email = ?').run(email);

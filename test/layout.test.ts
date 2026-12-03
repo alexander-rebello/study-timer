@@ -1,8 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import type { LeaderboardEntry, SubjectTotal } from '../src/shared/api.ts';
-import { collapseSubjects } from '../src/client/breakdown.ts';
-import { bucketRowLabel } from '../src/client/format.ts';
+import type { LeaderboardEntry } from '../src/shared/api.ts';
+import { handAngles } from '../src/client/hands.ts';
 import { visibleEntries } from '../src/client/ranking.ts';
 import {
   DIGIT_WIDTH,
@@ -79,29 +78,14 @@ describe('visibleEntries', () => {
   });
 });
 
-describe('collapseSubjects', () => {
-  const s = (name: string, ms: number): SubjectTotal => ({ id: null, name, ms });
-
-  it('keeps small lists sorted', () => {
-    assert.deepEqual(
-      collapseSubjects([s('a', 1), s('b', 3)], 3).map((x) => x.name),
-      ['b', 'a'],
-    );
+describe('analog clock hands', () => {
+  it('points at hours, minutes and seconds of the remaining time', () => {
+    assert.deepEqual(handAngles('00:00'), { hour: 0, minute: 0, second: 0 });
+    assert.deepEqual(handAngles('15:30'), { hour: 7.5, minute: 93, second: 180 });
+    assert.deepEqual(handAngles('1:30:00'), { hour: 45, minute: 180, second: 0 });
   });
 
-  it('folds the tail into Other without losing time', () => {
-    const rows = collapseSubjects([s('a', 5), s('b', 4), s('c', 3), s('d', 2)], 3);
-    assert.deepEqual(
-      rows.map((x) => x.name),
-      ['a', 'b', 'Other'],
-    );
-    assert.equal(rows[2]?.ms, 5);
-  });
-});
-
-describe('bucketRowLabel', () => {
-  it('stays compact for days and weeks', () => {
-    assert.equal(bucketRowLabel('2026-12-03', 'day', 'en-US'), 'Thu, Dec 3');
-    assert.equal(bucketRowLabel('2026-03-02', 'week', 'en-US'), 'Week of Mar 2, 2026');
+  it('wraps the hour hand around a 12-hour dial', () => {
+    assert.equal(handAngles('13:00:00').hour, 30);
   });
 });

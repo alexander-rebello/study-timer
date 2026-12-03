@@ -1,10 +1,9 @@
-import type { MeResponse, SubjectsResponse, UserInfo } from '../../shared/api.ts';
-import { SUBJECT_LIMIT } from '../../shared/api.ts';
+import type { MeResponse, UserInfo } from '../../shared/api.ts';
+import { parseSettings } from '../../shared/settings.ts';
 import { SESSION_TTL_MS } from '../auth.ts';
 import { HttpError, clientIp, readJson, sendJson } from '../http.ts';
 import type { RateLimiter } from '../ratelimit.ts';
 import { route, type Ctx, type Route } from '../router.ts';
-import { parseSubjectName } from '../subjects.ts';
 import type { User } from '../users.ts';
 import type { RouteDeps } from './deps.ts';
 
@@ -23,15 +22,14 @@ export function accountRoutes(d: RouteDeps): Route[] {
     }
   };
 
-  const subjectsOf = (user: User): SubjectsResponse => ({
-    subjects: d.subjects.list(user.id),
-    activeId: d.users.findById(user.id)?.activeSubjectId ?? null,
-  });
-
   return [
     route('GET', /^\/api\/me$/, ({ req, res }) => {
       const user = d.sessions.user(req);
-      const body: MeResponse = { user: user ? userInfo(user) : null, authEnabled: d.auth !== null };
+      const body: MeResponse = {
+        user: user ? userInfo(user) : null,
+        authEnabled: d.auth !== null,
+        settings: user?.settings ?? null,
+      };
       sendJson(res, 200, body);
       return Promise.resolve();
     }),
@@ -83,41 +81,13 @@ export function accountRoutes(d: RouteDeps): Route[] {
       return Promise.resolve();
     }),
 
-    route('GET', /^\/api\/subjects$/, ({ req, res }) => {
-      sendJson(res, 200, subjectsOf(d.sessions.require(req)));
-      return Promise.resolve();
-    }),
-
-    route('POST', /^\/api\/subjects$/, async ({ req, res, now }) => {
+    route('PUT', /^\/api\/settings$/, async ({ req, res }) => {
       const user = d.sessions.require(req);
-      const { name, key } = parseSubjectName(bodyOf<{ name: unknown }>(await readJson(req)).name);
-      if (d.subjects.list(user.id).length >= SUBJECT_LIMIT) {
-        throw new HttpError(400, `You can have at most ${String(SUBJECT_LIMIT)} subjects`);
-      }
-      if (d.subjects.exists(user.id, key))
-        throw new HttpError(409, 'You already have that subject');
-      sendJson(res, 200, { subject: d.subjects.create(user.id, name, key, now) });
-    }),
-
-    route('PUT', /^\/api\/subjects\/active$/, async ({ req, res, now }) => {
-      const user = d.sessions.require(req);
-      const { id } = bodyOf<{ id: unknown }>(await readJson(req));
-      if (id !== null && (typeof id !== 'number' || !Number.isInteger(id))) {
-        throw new HttpError(400, 'Invalid subject');
-      }
-      if (id !== null && !d.subjects.get(user.id, id)) throw new HttpError(404, 'Unknown subject');
-      d.users.setActiveSubject(user.id, id);
-      d.tracker.setSubject(user.id, id, now);
-      sendJson(res, 200, { activeId: id });
-    }),
-
-    route('DELETE', /^\/api\/subjects\/(\d+)$/, ({ req, res, params, now }) => {
-      const user = d.sessions.require(req);
-      const id = Number(params[0]);
-      const wasActive = d.users.findById(user.id)?.activeSubjectId === id;
-      if (!d.subjects.delete(user.id, id)) throw new HttpError(404, 'Unknown subject');
-      if (wasActive) d.tracker.setSubject(user.id, null, now);
-      sendJson(res, 200, { ok: true });
+      const raw = await readJson(req);
+      if (typeof raw !== 'object' || raw === null) throw new HttpError(400, 'Invalid settings');
+      const settings = parseSettings(raw);
+      d.users.setSettings(user.id, settings);
+      sendJson(res, 200, { settings });
       return Promise.resolve();
     }),
   ];

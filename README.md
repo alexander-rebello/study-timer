@@ -8,15 +8,14 @@ The root URL (`/`) is your **personal timer**: private to you, and shared across
 
 - **Personal and group timers**: `/` is private, any other path is a shared room (`[a-zA-Z0-9_-]{1,32}`). Words the app uses itself (`profile`, `settings`, `api`, `admin` and others) cannot be room names.
 - **Real-time sync** over Server-Sent Events, with server clock-offset correction so all clients show the same time.
-- **Start, pause, resume, reset**, presets (30/45/60/90 min) and custom durations (1 min to 24 h). Recent custom durations are remembered per browser and can be removed individually.
+- **Start, pause, resume, reset**, suggestion pills (30/45/60 min to begin with) and custom durations (1 min to 24 h). Custom values join the pills; every pill, including the starting ones, can be removed with the small x on hover. Pomodoro has its own pills. They are saved to your account when signed in, otherwise in the browser.
 - **Pomodoro mode**: a switch next to the timer settings; automatic focus and break cycles (25/5, 50/10 or custom), driven by the server so everyone in a room moves through the phases together. Break time is never counted as studying.
 - **Who is here**: shared rooms show who is connected and who is studying right now.
-- **Alarm**: Web Audio chime that plays for at most 15 seconds, plus an opt-in browser notification when the tab is in the background. Both are switches on the profile page.
+- **Alarm**: Web Audio chime that plays for at most 15 seconds, plus a browser notification when the tab is in the background. The browser asks for notification permission on your first interaction; both are switches on the profile page.
 - **One screen, no scrolling or popups**: the timer and its settings share one page. On wide screens your stats sit on the left and the room on the right (both hideable) with the timer exactly centred; on phones they open as full-page panels. A phone held sideways shows only a large LED clock.
-- **Light and dark themes**, following the system or chosen on the profile page.
+- **Look**: light and dark themes (following the system or chosen), five colour palettes that each have a dark and a light variant, and three watch types (digital LED, digital flat, analog). Chosen on the profile page. Settings sync to your account when signed in and live in the browser otherwise.
 - **Passwordless accounts**: enter an email, receive a 6-digit code, done. No password. Choose and change a nickname, or delete your account and all its data.
-- **Study history**: time studied while signed in, shown as daily, weekly, monthly and yearly charts (with a table view) in the left panel, filterable by subject.
-- **Subjects**: tag what you are studying ("Maths") and see where your time goes.
+- **Study history**: time studied while signed in, shown as daily, weekly, monthly and yearly bar charts in the left panel (a small selector in its corner picks the span). The panel starts hidden on the personal timer and open in a shared room.
 - **Daily goal and streaks**: set a goal in minutes, see today's progress and your current streak.
 - **Per-room leaderboard** (today, week, all time) for group rooms. Only nicknames are shown, never emails.
 - **Installable app**: a web app manifest, icons and a small service worker let browsers install it like an app.
@@ -24,7 +23,7 @@ The root URL (`/`) is your **personal timer**: private to you, and shared across
 
 ### How study time is counted
 
-Time counts while you are **signed in**, **connected to the room** and its **timer is running** (in Pomodoro mode, only during focus phases), from the moment you joined. Someone who joins 10 minutes into a session is credited for what remains. Pausing, resetting or leaving stops the clock. Time is tagged with your active subject at the time.
+Time counts while you are **signed in**, **connected to the room** and its **timer is running** (in Pomodoro mode, only during focus phases), from the moment you joined. Someone who joins 10 minutes into a session is credited for what remains. Pausing, resetting or leaving stops the clock.
 
 **Leaderboards** list everyone who has studied in that room at least once, ranked by their _total_ study time in the chosen period across all rooms, personal timer included. Joining a room therefore shows your overall total, under your nickname, to anyone who opens that room's leaderboard.
 
@@ -95,7 +94,8 @@ SSE needs response buffering disabled and a long read timeout. See [`nginx.conf.
 | `POST`  | `/api/private/room`      | Apply an action to your personal room                |
 | `GET`   | `/api/new-room`          | A random free-form room name                         |
 | `GET`   | `/api/me`                | Current user and whether accounts are enabled        |
-| `PATCH` | `/api/me`                | Change nickname                                      |
+| `PATCH` | `/api/me`                | Change nickname or daily goal                        |
+| `PUT`   | `/api/settings`          | Save appearance, alarm and suggestion settings       |
 | `POST`  | `/api/auth/request`      | Email a login code                                   |
 | `POST`  | `/api/auth/verify`       | Exchange email and code for a session cookie         |
 | `POST`  | `/api/auth/logout`       | End the session                                      |
@@ -122,14 +122,14 @@ src/
     main.ts           Entry point: config, database, mail, signals
     app.ts            Composition root: wiring, static files, dispatch, errors
     router.ts         Route table types and matching
-    routes/           HTTP handlers: rooms, accounts and subjects, stats
+    routes/           HTTP handlers: rooms, accounts and settings, stats
     rooms.ts          Live room runtime: SSE, actions, Pomodoro phase timers, presence
     room.ts           Pure timer and Pomodoro state machine
     study.ts          Credits study time to connected, signed-in users
     stats.ts          Time-zone aware bucketing, daily totals, streaks
     auth.ts, sessions.ts   Passwordless login, sessions, profile, account deletion
     db.ts             SQLite connection and migrations
-    store.ts, users.ts, subjects.ts, study-store.ts   Persistence
+    store.ts, users.ts, study-store.ts   Persistence
     hub.ts, scheduler.ts, mailer.ts, ratelimit.ts, http.ts, static.ts, slug.ts, config.ts
   client/             Browser code, compiled to dist/public/assets/js
 public/               HTML, CSS, manifest, service worker, icons (copied into dist/public)

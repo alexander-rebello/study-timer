@@ -81,7 +81,7 @@ export class RoomRuntime {
     const room = this.load(target.key, now);
     writeFrame(res, null, this.snapshot(room, target, now));
     hub.subscribe(target.key, res, user?.id ?? null);
-    if (user) tracker.connect(target.key, user.id, user.activeSubjectId, room, now);
+    if (user) tracker.connect(target.key, user.id, room, now);
     this.#arm(target, room, now);
     this.publishPresence(target, now);
 

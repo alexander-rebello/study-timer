@@ -1,23 +1,22 @@
-import { deleteAccount, logout, requestLoginCode, updateProfile, verifyLoginCode } from './api.ts';
+import { CLOCK_STYLES, PALETTES, THEMES, type UserSettings } from '../shared/settings.ts';
+import {
+  deleteAccount,
+  logout,
+  requestLoginCode,
+  saveSettings,
+  updateProfile,
+  verifyLoginCode,
+} from './api.ts';
 import { Alarm } from './audio.ts';
 import { byId, initSegmented, show } from './dom.ts';
 import { Notice } from './notice.ts';
 import { LAST_PATH_KEY } from './last-path.ts';
 import { initPwa } from './pwa.ts';
 import { Session } from './session.ts';
-import {
-  getTheme,
-  isNotifyEnabled,
-  isSoundEnabled,
-  setNotifyEnabled,
-  setSoundEnabled,
-  setTheme,
-  THEME_CHOICES,
-} from './settings.ts';
+import { Preferences } from './preferences.ts';
+import { CLOCK_LABELS, isNotifyEnabled, PALETTE_LABELS, setNotifyEnabled } from './settings.ts';
 import { safeGet } from './storage.ts';
-import { SubjectsModel } from './subjects.ts';
-import { renderSubjectOptions } from './subjects-ui.ts';
-import { applyTheme } from './theme.ts';
+import { applyAppearance } from './theme.ts';
 
 const els = {
   backLink: byId('backLink', HTMLAnchorElement),
@@ -34,14 +33,11 @@ const els = {
   profileForm: byId('profileForm', HTMLFormElement),
   nicknameInput: byId('nicknameInput', HTMLInputElement),
   goalInput: byId('goalInput', HTMLInputElement),
-  subjectsCard: byId('subjectsCard', HTMLElement),
-  subjectList: byId('subjectList', HTMLSelectElement),
-  subjectRemove: byId('subjectRemoveBtn', HTMLButtonElement),
-  subjectForm: byId('subjectForm', HTMLFormElement),
-  subjectInput: byId('subjectInput', HTMLInputElement),
   soundToggle: byId('soundToggle', HTMLInputElement),
   notifyToggle: byId('notifyToggle', HTMLInputElement),
   themeTabs: byId('themeTabs', HTMLDivElement),
+  clockSelect: byId('clockSelect', HTMLSelectElement),
+  paletteSelect: byId('paletteSelect', HTMLSelectElement),
   installBtn: byId('installBtn', HTMLButtonElement),
   dangerCard: byId('dangerCard', HTMLElement),
   dangerRow: byId('dangerRow', HTMLDivElement),
@@ -55,7 +51,9 @@ const els = {
 
 const notice = new Notice(els.notice);
 const session = new Session();
-const subjects = new SubjectsModel();
+const prefs = new Preferences(localStorage, saveSettings, (message) => {
+  notice.error(message);
+});
 let pendingEmail: string | null = null;
 
 const last = safeGet(sessionStorage, LAST_PATH_KEY);
@@ -87,7 +85,6 @@ function render(): void {
   show(els.accountsOff, !enabled);
   show(els.signedOut, enabled && user === null);
   show(els.signedIn, user !== null);
-  show(els.subjectsCard, user !== null);
   show(els.dangerCard, user !== null);
   show(els.emailForm, pendingEmail === null);
   show(els.codeForm, pendingEmail !== null);
@@ -98,14 +95,11 @@ function render(): void {
     els.nicknameInput.value = user.nickname;
     els.goalInput.value = user.dailyGoalMinutes === null ? '' : String(user.dailyGoalMinutes);
   }
-  renderSubjectOptions(els.subjectList, subjects);
-  els.subjectRemove.disabled = subjects.subjects.length === 0;
 }
 session.onChange(() => {
-  if (session.user !== null && subjects.subjects.length === 0) void subjects.load();
+  prefs.adopt(session.user !== null, session.settings);
   render();
 });
-subjects.onChange(render);
 
 els.emailForm.addEventListener('submit', (e) => {
   e.preventDefault();
@@ -124,10 +118,11 @@ els.codeForm.addEventListener('submit', (e) => {
   const email = pendingEmail;
   if (email === null) return;
   submit(els.codeForm, async () => {
-    const user = await verifyLoginCode(email, els.codeInput.value);
+    await verifyLoginCode(email, els.codeInput.value);
     pendingEmail = null;
     els.emailInput.value = '';
-    session.set(user);
+    // Reloads the account together with its saved settings.
+    await session.refresh();
   });
 });
 
@@ -152,23 +147,6 @@ els.profileForm.addEventListener('submit', (e) => {
   });
 });
 
-els.subjectRemove.addEventListener('click', () => {
-  const id = Number(els.subjectList.value);
-  if (!Number.isInteger(id) || id <= 0) return;
-  subjects.remove(id).catch((err: unknown) => {
-    say(err instanceof Error ? err.message : String(err), true);
-  });
-});
-
-els.subjectForm.addEventListener('submit', (e) => {
-  e.preventDefault();
-  const name = els.subjectInput.value;
-  submit(els.subjectForm, async () => {
-    await subjects.add(name);
-    els.subjectInput.value = '';
-  });
-});
-
 els.deleteOpenBtn.addEventListener('click', () => {
   show(els.dangerRow, false);
   show(els.deleteForm, true);
@@ -190,7 +168,6 @@ els.deleteForm.addEventListener('submit', (e) => {
     els.deleteEmail.value = '';
     pendingEmail = null;
     session.set(null);
-    subjects.clear();
     show(els.deleteForm, false);
     show(els.dangerRow, true);
     say('Account deleted');
@@ -200,29 +177,67 @@ els.deleteForm.addEventListener('submit', (e) => {
 els.logoutBtn.addEventListener('click', () => {
   void logout().then(() => {
     session.set(null);
-    subjects.clear();
   });
 });
 
-// --- Preferences (stored on this device) ---
+// --- Preferences: synced to the account when signed in, otherwise kept on this device ---
 
 const alarm = new Alarm();
 
-els.soundToggle.checked = isSoundEnabled(localStorage);
+function labelled<T extends string>(
+  select: HTMLSelectElement,
+  values: readonly T[],
+  labels: Readonly<Record<T, string>>,
+): void {
+  select.replaceChildren(...values.map((v) => new Option(labels[v], v)));
+}
+labelled(els.clockSelect, CLOCK_STYLES, CLOCK_LABELS);
+labelled(els.paletteSelect, PALETTES, PALETTE_LABELS);
+
+function showSettings(settings: UserSettings): void {
+  els.soundToggle.checked = settings.sound;
+  els.clockSelect.value = settings.clock;
+  els.paletteSelect.value = settings.palette;
+  els.themeTabs.querySelectorAll<HTMLButtonElement>('[data-theme-choice]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.themeChoice === settings.theme));
+  });
+  alarm.enabled = settings.sound;
+  applyAppearance(settings);
+}
+prefs.onChange(showSettings);
+showSettings(prefs.value);
+
 els.soundToggle.addEventListener('change', () => {
-  setSoundEnabled(localStorage, els.soundToggle.checked);
-  alarm.enabled = els.soundToggle.checked;
+  const sound = els.soundToggle.checked;
+  prefs.update((s) => ({ ...s, sound }));
   // Previews the chime so the switch is audible, and unlocks audio for later.
-  if (els.soundToggle.checked) {
+  if (sound) {
     alarm.unlock();
     alarm.chimeOnce();
   }
 });
 
+els.clockSelect.addEventListener('change', () => {
+  const clock = CLOCK_STYLES.find((c) => c === els.clockSelect.value);
+  if (clock !== undefined) prefs.update((s) => ({ ...s, clock }));
+});
+
+els.paletteSelect.addEventListener('change', () => {
+  const palette = PALETTES.find((p) => p === els.paletteSelect.value);
+  if (palette !== undefined) prefs.update((s) => ({ ...s, palette }));
+});
+
+initSegmented(els.themeTabs, 'theme-choice', THEMES, (theme) => {
+  prefs.update((s) => ({ ...s, theme }));
+});
+
+// Notifications stay per device because the browser's permission is per device.
 els.notifyToggle.checked = isNotifyEnabled(localStorage);
 if (!('Notification' in window)) {
   els.notifyToggle.checked = false;
   els.notifyToggle.disabled = true;
+} else if (Notification.permission === 'denied') {
+  els.notifyToggle.checked = false;
 }
 els.notifyToggle.addEventListener('change', () => {
   if (!els.notifyToggle.checked) {
@@ -235,17 +250,6 @@ els.notifyToggle.addEventListener('change', () => {
     setNotifyEnabled(localStorage, granted);
     if (!granted) say('Notifications are blocked in the browser settings', true);
   });
-});
-
-const markTheme = (choice: string): void => {
-  els.themeTabs.querySelectorAll<HTMLButtonElement>('[data-theme-choice]').forEach((b) => {
-    b.setAttribute('aria-pressed', String(b.dataset.themeChoice === choice));
-  });
-};
-markTheme(getTheme(localStorage));
-initSegmented(els.themeTabs, 'theme-choice', THEME_CHOICES, (choice) => {
-  setTheme(localStorage, choice);
-  applyTheme(choice);
 });
 
 initPwa(els.installBtn);

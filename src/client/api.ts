@@ -5,10 +5,9 @@ import type {
   LeaderboardPeriod,
   LeaderboardResponse,
   MeResponse,
-  Subject,
-  SubjectsResponse,
   UserInfo,
 } from '../shared/api.ts';
+import type { UserSettings } from '../shared/settings.ts';
 import type { PresenceInfo, RoomAction, RoomSnapshot } from '../shared/room.ts';
 
 /** A room slug for a shared room, or null for the visitor's personal room. */
@@ -58,31 +57,17 @@ export async function deleteAccount(email: string): Promise<void> {
   await request('DELETE', '/api/me', { email });
 }
 
-export function fetchHistory(
-  granularity: Granularity,
-  subject: string | null,
-): Promise<HistoryResponse> {
+export function fetchHistory(granularity: Granularity): Promise<HistoryResponse> {
   const query = new URLSearchParams({ granularity, tz: timeZone() });
-  if (subject !== null) query.set('subject', subject);
   return request('GET', `/api/history?${query.toString()}`);
+}
+
+export async function saveSettings(settings: UserSettings): Promise<void> {
+  await request('PUT', '/api/settings', settings);
 }
 
 export const fetchGoal = (): Promise<GoalResponse> =>
   request('GET', `/api/goal?${new URLSearchParams({ tz: timeZone() }).toString()}`);
-
-export const fetchSubjects = (): Promise<SubjectsResponse> => request('GET', '/api/subjects');
-
-export async function createSubject(name: string): Promise<Subject> {
-  return (await request<{ subject: Subject }>('POST', '/api/subjects', { name })).subject;
-}
-
-export async function deleteSubject(id: number): Promise<void> {
-  await request('DELETE', `/api/subjects/${String(id)}`);
-}
-
-export async function setActiveSubject(id: number | null): Promise<void> {
-  await request('PUT', '/api/subjects/active', { id });
-}
 
 export function fetchLeaderboard(
   slug: string,

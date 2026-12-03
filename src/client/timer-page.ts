@@ -2,32 +2,38 @@ import {
   DEFAULT_BREAK_MS,
   DEFAULT_DURATION_MS,
   DEFAULT_FOCUS_MS,
-  MAX_DURATION_MS,
   type RoomAction,
   type RoomSnapshot,
 } from '../shared/room.ts';
-import { newRoomSlug, RoomStream, sendAction, type RoomTarget } from './api.ts';
+import type { UserSettings } from '../shared/settings.ts';
+import {
+  withPomodoroPreset,
+  withTimerPreset,
+  MAX_TIMER_PRESET_MIN,
+  type PomodoroPreset,
+} from '../shared/settings.ts';
+import { newRoomSlug, RoomStream, saveSettings, sendAction, type RoomTarget } from './api.ts';
 import { Alarm } from './audio.ts';
-import { byId, el, initSegmented, show } from './dom.ts';
+import { byId, initSegmented, show } from './dom.ts';
 import { Notice } from './notice.ts';
+import { AnalogClock } from './analog-clock.ts';
 import { SegmentClock } from './segment-clock.ts';
 import { Panels } from './panels.ts';
 import { LAST_PATH_KEY } from './last-path.ts';
 import { formatTime } from './format.ts';
 import { initGoal } from './goal-ui.ts';
-import { CustomHistory } from './history.ts';
+import { Preferences } from './preferences.ts';
+import { suggestionChip } from './suggestions.ts';
+import { applyAppearance } from './theme.ts';
 import { initHistory } from './history-ui.ts';
 import { initLeaderboard } from './leaderboard-ui.ts';
 import { phaseChanged, phaseLabel } from './pomodoro.ts';
 import { initPomodoro } from './pomodoro-ui.ts';
 import { initPresence } from './presence-ui.ts';
 import { Session } from './session.ts';
-import { isNotifyEnabled, isSoundEnabled } from './settings.ts';
+import { isNotifyEnabled } from './settings.ts';
 import { safeSet } from './storage.ts';
-import { SubjectsModel } from './subjects.ts';
-import { initSubjectSelect } from './subjects-ui.ts';
 
-const PRESET_MINUTES = [30, 45, 60, 90];
 const TICK_MS = 200;
 const MS_PER_MIN = 60_000;
 const GOAL_REFRESH_MS = 60_000;
@@ -71,10 +77,26 @@ safeSet(sessionStorage, LAST_PATH_KEY, location.pathname);
 
 const alarm = new Alarm();
 const notice = new Notice(els.notice);
-const clock = new SegmentClock(els.display);
-const customHistory = new CustomHistory(localStorage);
 const session = new Session();
-const subjects = new SubjectsModel();
+const prefs = new Preferences(localStorage, saveSettings, (message) => {
+  notice.error(message);
+});
+
+interface Readout {
+  set: (text: string) => void;
+}
+let clock: Readout = new SegmentClock(els.display, true);
+let clockStyle: string | null = null;
+/** Redraws the display with the chosen watch type; the next tick fills in the time. */
+function setClockStyle(style: UserSettings['clock']): void {
+  if (style === clockStyle) return;
+  clockStyle = style;
+  els.display.dataset.style = style;
+  clock =
+    style === 'analog'
+      ? new AnalogClock(els.display)
+      : new SegmentClock(els.display, style === 'led');
+}
 
 let room: RoomSnapshot = {
   slug,
@@ -159,28 +181,18 @@ function render(rem: number): void {
     room.status === 'running' ? 'Pause' : room.status === 'paused' ? 'Resume' : 'Start';
 }
 
-function pill(mins: number, activeMins: number | null, removable: boolean): HTMLElement {
-  const btn = el('button', mins === activeMins ? 'chip active' : 'chip', `${String(mins)}m`);
-  btn.type = 'button';
-  btn.dataset.mins = String(mins);
-  if (!removable) return btn;
-
-  const remove = el('button', 'chip-x', '×');
-  remove.type = 'button';
-  remove.dataset.removeMins = String(mins);
-  remove.setAttribute('aria-label', `Forget ${String(mins)} minutes`);
-  remove.title = 'Forget this duration';
-  const group = el('span', 'chip-group');
-  group.append(btn, remove);
-  return group;
-}
-
 function renderPills(): void {
   const activeMins = room.mode === 'timer' ? Math.round(room.durationMs / MS_PER_MIN) : null;
-  const recent = customHistory.list().filter((m) => !PRESET_MINUTES.includes(m));
   els.presetPills.replaceChildren(
-    ...PRESET_MINUTES.map((m) => pill(m, activeMins, false)),
-    ...recent.map((m) => pill(m, activeMins, true)),
+    ...prefs.value.timerPresets
+      .toSorted((x, y) => x - y)
+      .map((mins) => {
+        const chip = suggestionChip(`${String(mins)}m`, mins === activeMins, {
+          forgetLabel: `Remove ${String(mins)} minutes`,
+        });
+        chip.dataset.mins = String(mins);
+        return chip;
+      }),
   );
 }
 
@@ -216,8 +228,21 @@ function act(action: RoomAction): void {
   );
 }
 
-const pomodoro = initPomodoro((focusMin, breakMin) => {
-  act({ action: 'pomodoro', focusMs: focusMin * MS_PER_MIN, breakMs: breakMin * MS_PER_MIN });
+const pomodoro = initPomodoro({
+  start: (focusMin, breakMin) => {
+    act({ action: 'pomodoro', focusMs: focusMin * MS_PER_MIN, breakMs: breakMin * MS_PER_MIN });
+  },
+  remember: (preset) => {
+    prefs.update((s) => ({ ...s, pomodoroPresets: withPomodoroPreset(s.pomodoroPresets, preset) }));
+  },
+  forget: (preset: PomodoroPreset) => {
+    prefs.update((s) => ({
+      ...s,
+      pomodoroPresets: s.pomodoroPresets.filter(
+        (p) => p.focusMin !== preset.focusMin || p.breakMin !== preset.breakMin,
+      ),
+    }));
+  },
 });
 const presence = initPresence(target !== null);
 
@@ -238,7 +263,7 @@ function applySnapshot(next: RoomSnapshot): void {
   if (next.mode === 'timer') lastTimerMs = next.durationMs;
   renderMode();
   renderPills();
-  pomodoro.render(next);
+  pomodoro.render(next, prefs.value.pomodoroPresets);
   tick();
   notice.hint(
     room.status === 'running' && !alarm.unlocked ? 'Tap anywhere to enable the alarm' : null,
@@ -262,24 +287,23 @@ const panels = new Panels(
   },
   localStorage,
   window.matchMedia('(max-width: 999px)'),
+  // Your stats start hidden on the personal timer and open in a shared room.
+  {
+    name: target === null ? 'personal' : 'room',
+    defaultOpen: { left: target !== null, right: true },
+  },
 );
-initHistory(session, subjects, panels);
+initHistory(session, panels);
 const goal = initGoal(session);
 if (target !== null) initLeaderboard(target, session, panels);
-initSubjectSelect(session, subjects, showError);
 
-let wasSignedIn = false;
 function renderSession(): void {
   const user = session.user;
   show(els.personalSignedOut, user === null);
   show(els.personalContent, user !== null);
   panels.setAvailable('left', session.authEnabled);
   panels.setAvailable('right', target === null || session.authEnabled);
-  if ((user !== null) !== wasSignedIn) {
-    wasSignedIn = user !== null;
-    if (user) void subjects.load();
-    else subjects.clear();
-  }
+  prefs.adopt(user !== null, session.settings);
 }
 session.onChange(renderSession);
 
@@ -309,9 +333,32 @@ els.randomRoomBtn.addEventListener('click', () => {
 
 // --- Timer controls ---
 
-els.customInput.max = String(MAX_DURATION_MS / MS_PER_MIN);
+els.customInput.max = String(MAX_TIMER_PRESET_MIN);
 
-alarm.enabled = isSoundEnabled(localStorage);
+function applySettings(settings: UserSettings): void {
+  applyAppearance(settings);
+  setClockStyle(settings.clock);
+  alarm.enabled = settings.sound;
+  renderPills();
+  pomodoro.render(room, settings.pomodoroPresets);
+  tick();
+}
+prefs.onChange(applySettings);
+applySettings(prefs.value);
+
+// Browsers only show the permission prompt after a gesture, so ask on the first interaction.
+let notifyAsked = false;
+function askForNotifications(): void {
+  if (notifyAsked) return;
+  notifyAsked = true;
+  if (
+    isNotifyEnabled(localStorage) &&
+    'Notification' in window &&
+    Notification.permission === 'default'
+  ) {
+    void Notification.requestPermission();
+  }
+}
 
 window.addEventListener('focus', () => {
   alarm.stop();
@@ -321,22 +368,22 @@ document.addEventListener('visibilitychange', () => {
 });
 for (const type of ['click', 'keydown'] as const) {
   window.addEventListener(type, () => {
+    askForNotifications();
     alarm.unlock();
     alarm.stop();
     notice.hint(null);
   });
 }
 
-document.addEventListener('click', (e) => {
+els.presetPills.addEventListener('click', (e) => {
   const source = e.target instanceof Element ? e.target : null;
-  const removeMins = Number(source?.closest<HTMLElement>('[data-remove-mins]')?.dataset.removeMins);
-  if (removeMins > 0) {
-    customHistory.remove(removeMins);
-    renderPills();
-    return;
-  }
   const mins = Number(source?.closest<HTMLElement>('[data-mins]')?.dataset.mins);
-  if (mins > 0) act({ action: 'set', durationMs: mins * MS_PER_MIN });
+  if (!(mins > 0)) return;
+  if (source?.closest('[data-forget]')) {
+    prefs.update((s) => ({ ...s, timerPresets: s.timerPresets.filter((m) => m !== mins) }));
+  } else {
+    act({ action: 'set', durationMs: mins * MS_PER_MIN });
+  }
 });
 
 els.primaryBtn.addEventListener('click', () => {
@@ -352,7 +399,7 @@ els.customForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const mins = Number.parseInt(els.customInput.value, 10);
   if (!Number.isInteger(mins) || mins < 1) return;
-  if (!PRESET_MINUTES.includes(mins)) customHistory.add(mins);
+  prefs.update((s) => ({ ...s, timerPresets: withTimerPreset(s.timerPresets, mins) }));
   act({ action: 'set', durationMs: mins * MS_PER_MIN });
   els.customInput.value = '';
 });
@@ -378,7 +425,7 @@ initSegmented(els.modeTabs, 'mode', ['timer', 'pomodoro'] as const, (mode) => {
 
 renderMode();
 renderPills();
-pomodoro.render(room);
+pomodoro.render(room, prefs.value.pomodoroPresets);
 renderSession();
 panels.start();
 tick();
