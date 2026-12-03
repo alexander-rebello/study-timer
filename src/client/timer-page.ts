@@ -246,8 +246,9 @@ const pomodoro = initPomodoro({
   },
 });
 const friendButton = createFriendButtons(session, friends, showError);
-const presence = initPresence(target !== null, friendButton);
+const presence = initPresence(target !== null, friendButton, () => session.user?.nickname ?? null);
 friends.onChange(presence.refresh);
+session.onChange(presence.refresh);
 
 function applySnapshot(next: RoomSnapshot): void {
   const previous = room;

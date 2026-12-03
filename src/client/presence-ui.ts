@@ -3,10 +3,11 @@ import { byId, el, show } from './dom.ts';
 import type { FriendButtonFactory } from './friend-ui.ts';
 import { presenceItems } from './presence.ts';
 
-/** The "here now" strip for shared rooms, with a friend button next to each signed-in person. */
+/** The "here now" strip for shared rooms, without yourself, with a friend action next to each signed-in person. */
 export function initPresence(
   enabled: boolean,
   friendButton: FriendButtonFactory,
+  self: () => string | null,
 ): { render: (info: PresenceInfo) => void; refresh: () => void } {
   const section = byId('presenceSection', HTMLElement);
   const list = byId('presenceList', HTMLUListElement);
@@ -14,7 +15,9 @@ export function initPresence(
 
   const render = (info: PresenceInfo): void => {
     latest = info;
-    const items = presenceItems(info);
+    // You know you are here; the strip is for everyone else.
+    const me = self();
+    const items = presenceItems(info).filter((item) => me === null || item.nickname !== me);
     show(section, enabled && items.length > 0);
     list.replaceChildren(
       ...items.map((item) => {

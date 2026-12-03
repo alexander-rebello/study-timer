@@ -978,6 +978,13 @@ option {
   align-items: center;
   gap: 4px;
 }
+/* A thin pipe shows that the view switch and the time range are separate controls. */
+.mini-seg:not(.hidden) + .range-select {
+  margin-left: 4px;
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
+  border-radius: 0 6px 6px 0;
+}
 
 /* ---- Panels: room ---- */
 .presence-wrap {
