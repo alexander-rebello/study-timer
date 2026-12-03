@@ -19,7 +19,8 @@ const FALLBACK_ROW_PX = 44;
 
 /** Ranking of studied time within one shared room, refreshed while its panel is open. */
 export function initLeaderboard(
-  slug: string,
+  /** Null on the personal timer, where the room view offers joining a room instead of a ranking. */
+  slug: string | null,
   session: Session,
   panels: Panels,
   friends: FriendsModel,
@@ -28,6 +29,8 @@ export function initLeaderboard(
   const scopeTabs = byId('boardScope', HTMLDivElement);
   const periodSelect = byId('leaderboardPeriod', HTMLSelectElement);
   const tools = byId('boardTools', HTMLDivElement);
+  const board = byId('boardRoom', HTMLDivElement);
+  const join = byId('joinSection', HTMLDivElement);
   const list = byId('leaderboardList', HTMLOListElement);
   const empty = byId('leaderboardEmpty', HTMLParagraphElement);
   const hint = byId('leaderboardHint', HTMLParagraphElement);
@@ -69,14 +72,24 @@ export function initLeaderboard(
       scope === 'friends'
         ? friends.entries.some((e) => e.status === 'friend')
           ? 'None of your friends studied in this period.'
-          : 'Add friends with the + next to a name in the room view.'
+          : 'Hover a name in a room and choose Add to make friends.'
         : 'Nobody has studied here yet.';
     show(empty, entries.length === 0);
   };
 
+  /** On the personal timer the room view is the join form; friends always show the ranking. */
+  const joinMode = (): boolean => slug === null && scope === 'room';
+  const applyView = (): void => {
+    show(board, !joinMode());
+    show(join, joinMode());
+    show(periodSelect, !joinMode());
+  };
+
   const load = (): void => {
+    if (joinMode()) return;
     const id = ++requestId;
-    fetchLeaderboard(slug, period, scope)
+    // Friends rank across all rooms, so the room name is not used there.
+    fetchLeaderboard(slug ?? 'friends', period, scope)
       .then((data) => {
         if (id !== requestId) return;
         error.textContent = '';
@@ -95,6 +108,7 @@ export function initLeaderboard(
       scope = 'room';
       markScope();
     }
+    applyView();
   };
   const markScope = (): void => {
     scopeTabs.querySelectorAll<HTMLButtonElement>('[data-scope]').forEach((b) => {
@@ -107,6 +121,7 @@ export function initLeaderboard(
   initSegmented(scopeTabs, 'scope', LEADERBOARD_SCOPES, (value) => {
     scope = value;
     entries = [];
+    applyView();
     draw();
     load();
   });
@@ -116,6 +131,7 @@ export function initLeaderboard(
   });
 
   show(tools, true);
+  applyView();
   periodSelect.addEventListener('change', () => {
     const value = LEADERBOARD_PERIODS.find((p) => p === periodSelect.value);
     if (value === undefined) return;

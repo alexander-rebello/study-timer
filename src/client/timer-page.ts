@@ -50,7 +50,6 @@ const els = {
   roomToggle: byId('roomToggle', HTMLButtonElement),
   personalPanel: byId('personalPanel', HTMLElement),
   roomPanel: byId('roomPanel', HTMLElement),
-  roomTitle: byId('roomTitle', HTMLHeadingElement),
   personalSignedOut: byId('personalSignedOut', HTMLDivElement),
   personalContent: byId('personalContent', HTMLDivElement),
   phaseLabel: byId('phaseLabel', HTMLDivElement),
@@ -63,8 +62,6 @@ const els = {
   presetPills: byId('presetPills', HTMLDivElement),
   customForm: byId('customForm', HTMLFormElement),
   customInput: byId('customInput', HTMLInputElement),
-  boardRoom: byId('boardRoom', HTMLDivElement),
-  joinSection: byId('joinSection', HTMLDivElement),
   joinForm: byId('joinForm', HTMLFormElement),
   joinInput: byId('joinInput', HTMLInputElement),
   randomRoomBtn: byId('randomRoomBtn', HTMLButtonElement),
@@ -299,7 +296,7 @@ const panels = new Panels(
 );
 initHistory(session, panels);
 const goal = initGoal(session);
-if (target !== null) initLeaderboard(target, session, panels, friends, friendButton);
+initLeaderboard(target, session, panels, friends, friendButton);
 panels.onOpen('right', loadFriends);
 
 function loadFriends(): void {
@@ -326,9 +323,6 @@ session.onChange(renderSession);
 els.slugLabel.textContent = roomName;
 show(els.copyBtn, target !== null);
 show(els.leaveBtn, target !== null);
-els.roomTitle.textContent = target === null ? 'Study together' : 'Leaderboard';
-show(els.boardRoom, target !== null);
-show(els.joinSection, target === null);
 
 els.joinForm.addEventListener('submit', (e) => {
   e.preventDefault();
