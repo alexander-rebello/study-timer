@@ -1,0 +1,12 @@
+services:
+  study-timer:
+    build: .
+    container_name: study-timer
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:3000:3000'
+    volumes:
+      # Host dir must be writable by UID 1000 (node user): sudo chown -R 1000:1000 ./data
+      - ./data:/app/data
+    environment:
+      - PORT=3000

@@ -1,0 +1,28 @@
+{
+  "name": "study-timer",
+  "version": "1.0.0",
+  "description": "Shareable, real-time synchronized countdown timer rooms.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.client.json && cp -R public/. dist/public/",
+    "start": "node src/server/main.ts",
+    "dev": "npm run build && node --watch src/server/main.ts",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.client.json --noEmit",
+    "lint": "eslint . && prettier --check .",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "check": "npm run typecheck && npm run lint && npm test",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.0.0",
+    "eslint": "^10.0.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0"
+  }
+}

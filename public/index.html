@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Study Timer</title>
+    <link rel="stylesheet" href="/assets/styles.css" />
+    <script type="module" src="/assets/js/client/main.js"></script>
+  </head>
+  <body>
+    <main class="container">
+      <div class="top-bar">
+        <span
+          ><span id="connDot" class="status-dot"></span><span id="connText">Connecting…</span></span
+        >
+        <button id="copyBtn" class="slug-badge" title="Copy room link">
+          /<span id="slugLabel"></span>
+        </button>
+      </div>
+
+      <div id="finishedLabel" class="section-label hidden">Session complete</div>
+      <div id="display" class="timer-display" role="timer" aria-live="off">--:--</div>
+
+      <div class="controls">
+        <button id="primaryBtn" class="primary">Start</button>
+        <button id="resetBtn">Reset</button>
+      </div>
+
+      <div class="section-label">Presets</div>
+      <div id="presetPills" class="pills"></div>
+
+      <div id="historySection" class="hidden">
+        <div class="section-label">Recent Custom</div>
+        <div id="historyPills" class="pills"></div>
+      </div>
+
+      <form id="customForm" class="custom-form">
+        <input
+          id="customInput"
+          type="number"
+          min="1"
+          step="1"
+          placeholder="Mins"
+          aria-label="Custom minutes"
+          required
+        />
+        <button type="submit">Set</button>
+      </form>
+
+      <div id="audioHint" class="banner hidden">
+        Click anywhere on the page to enable alarm audio
+      </div>
+      <div id="errorBanner" class="banner error hidden" role="alert"></div>
+    </main>
+  </body>
+</html>
