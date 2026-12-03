@@ -1,10 +1,14 @@
 import {
   LEADERBOARD_PERIODS,
+  LEADERBOARD_SCOPES,
   type LeaderboardEntry,
   type LeaderboardPeriod,
+  type LeaderboardScope,
 } from '../shared/api.ts';
 import { fetchLeaderboard } from './api.ts';
 import { byId, el, initSegmented, show } from './dom.ts';
+import type { FriendButtonFactory } from './friend-ui.ts';
+import type { FriendsModel } from './friends.ts';
 import { formatDuration } from './format.ts';
 import { visibleEntries } from './ranking.ts';
 import type { Session } from './session.ts';
@@ -14,7 +18,14 @@ const REFRESH_MS = 30_000;
 const FALLBACK_ROW_PX = 44;
 
 /** Ranking of studied time within one shared room, refreshed while its panel is open. */
-export function initLeaderboard(slug: string, session: Session, panels: Panels): void {
+export function initLeaderboard(
+  slug: string,
+  session: Session,
+  panels: Panels,
+  friends: FriendsModel,
+  friendButton: FriendButtonFactory,
+): void {
+  const scopeTabs = byId('boardScope', HTMLDivElement);
   const tabs = byId('leaderboardTabs', HTMLDivElement);
   const list = byId('leaderboardList', HTMLOListElement);
   const empty = byId('leaderboardEmpty', HTMLParagraphElement);
@@ -22,6 +33,7 @@ export function initLeaderboard(slug: string, session: Session, panels: Panels):
   const error = byId('leaderboardError', HTMLParagraphElement);
 
   let period: LeaderboardPeriod = 'day';
+  let scope: LeaderboardScope = 'room';
   let timer: number | null = null;
   let requestId = 0;
   let entries: LeaderboardEntry[] = [];
@@ -37,20 +49,33 @@ export function initLeaderboard(slug: string, session: Session, panels: Panels):
     list.replaceChildren(
       ...visibleEntries(entries, rowLimit()).map((entry) => {
         const item = el('li', entry.isYou ? 'rank-row you' : 'rank-row');
+        const name = el('span', 'rank-name');
+        name.append(
+          el('span', 'rank-label', entry.isYou ? `${entry.nickname} (you)` : entry.nickname),
+        );
+        // Friends are already added, so only the room view offers the plus.
+        const button = scope === 'room' && !entry.isYou ? friendButton(entry.nickname) : null;
+        if (button) name.append(button);
         item.append(
           el('span', 'rank-pos', String(entry.rank)),
-          el('span', 'rank-name', entry.isYou ? `${entry.nickname} (you)` : entry.nickname),
+          name,
           el('span', 'rank-time', formatDuration(entry.ms)),
         );
         return item;
       }),
     );
+    empty.textContent =
+      scope === 'friends'
+        ? friends.entries.some((e) => e.status === 'friend')
+          ? 'None of your friends studied in this period.'
+          : 'Add friends with the + next to a name in the room view.'
+        : 'Nobody has studied here yet.';
     show(empty, entries.length === 0);
   };
 
   const load = (): void => {
     const id = ++requestId;
-    fetchLeaderboard(slug, period)
+    fetchLeaderboard(slug, period, scope)
       .then((data) => {
         if (id !== requestId) return;
         error.textContent = '';
@@ -64,7 +89,26 @@ export function initLeaderboard(slug: string, session: Session, panels: Panels):
 
   const syncHint = (): void => {
     show(hint, session.user === null && session.authEnabled);
+    show(scopeTabs, session.user !== null);
+    if (session.user === null && scope === 'friends') {
+      scope = 'room';
+      markScope();
+    }
   };
+  const markScope = (): void => {
+    scopeTabs.querySelectorAll<HTMLButtonElement>('[data-scope]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.scope === scope));
+    });
+  };
+  friends.onChange(() => {
+    if (panels.isOpen('right')) draw();
+  });
+  initSegmented(scopeTabs, 'scope', LEADERBOARD_SCOPES, (value) => {
+    scope = value;
+    entries = [];
+    draw();
+    load();
+  });
   session.onChange(() => {
     syncHint();
     if (panels.isOpen('right')) load();

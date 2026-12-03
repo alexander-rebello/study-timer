@@ -1,4 +1,5 @@
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
+import { FriendStore } from './friends.ts';
 import { AuthService } from './auth.ts';
 import { HttpError, sendJson, sendText } from './http.ts';
 import { SseHub } from './hub.ts';
@@ -7,6 +8,7 @@ import { RateLimiter } from './ratelimit.ts';
 import { RoomRuntime } from './rooms.ts';
 import { match } from './router.ts';
 import { accountRoutes } from './routes/account.ts';
+import { friendRoutes } from './routes/friends.ts';
 import type { RouteDeps } from './routes/deps.ts';
 import { roomRoutes } from './routes/rooms.ts';
 import { statsRoutes } from './routes/stats.ts';
@@ -27,6 +29,7 @@ export interface AppOptions {
   store: RoomStore;
   users: UserStore;
   study: StudyStore;
+  friends: FriendStore;
   /** Null disables accounts: the timer keeps working but nobody can sign in. */
   mailer: Mailer | null;
   staticDir: string;
@@ -80,6 +83,7 @@ export function createApp(options: AppOptions): App {
     store: options.store,
     users: options.users,
     study: options.study,
+    friends: options.friends,
     auth,
     sessions: new Sessions(auth),
     tracker,
@@ -109,7 +113,12 @@ export function createApp(options: AppOptions): App {
       }
     },
   };
-  const routes = [...roomRoutes(deps), ...accountRoutes(deps), ...statsRoutes(deps)];
+  const routes = [
+    ...roomRoutes(deps),
+    ...accountRoutes(deps),
+    ...friendRoutes(deps),
+    ...statsRoutes(deps),
+  ];
 
   async function dispatch(req: IncomingMessage, res: ServerResponse): Promise<void> {
     // Parse the target directly rather than via `new URL(req.url, host)`: a malformed Host header must not throw.

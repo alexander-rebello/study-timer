@@ -21,6 +21,8 @@ import { SegmentClock } from './segment-clock.ts';
 import { Panels } from './panels.ts';
 import { LAST_PATH_KEY } from './last-path.ts';
 import { formatTime } from './format.ts';
+import { createFriendButtons } from './friend-ui.ts';
+import { FriendsModel } from './friends.ts';
 import { initGoal } from './goal-ui.ts';
 import { Preferences } from './preferences.ts';
 import { suggestionChip } from './suggestions.ts';
@@ -78,6 +80,7 @@ safeSet(sessionStorage, LAST_PATH_KEY, location.pathname);
 const alarm = new Alarm();
 const notice = new Notice(els.notice);
 const session = new Session();
+const friends = new FriendsModel();
 const prefs = new Preferences(localStorage, saveSettings, (message) => {
   notice.error(message);
 });
@@ -244,7 +247,9 @@ const pomodoro = initPomodoro({
     }));
   },
 });
-const presence = initPresence(target !== null);
+const friendButton = createFriendButtons(session, friends, showError);
+const presence = initPresence(target !== null, friendButton);
+friends.onChange(presence.refresh);
 
 function applySnapshot(next: RoomSnapshot): void {
   const previous = room;
@@ -295,10 +300,20 @@ const panels = new Panels(
 );
 initHistory(session, panels);
 const goal = initGoal(session);
-if (target !== null) initLeaderboard(target, session, panels);
+if (target !== null) initLeaderboard(target, session, panels, friends, friendButton);
+panels.onOpen('right', loadFriends);
+
+function loadFriends(): void {
+  if (session.user === null) return;
+  friends.load().catch(() => {
+    // Friend buttons simply keep their previous state if a refresh fails.
+  });
+}
 
 function renderSession(): void {
   const user = session.user;
+  if (user === null) friends.clear();
+  else loadFriends();
   show(els.personalSignedOut, user === null);
   show(els.personalContent, user !== null);
   panels.setAvailable('left', session.authEnabled);

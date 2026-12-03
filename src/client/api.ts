@@ -1,9 +1,12 @@
 import type {
+  FriendStatus,
+  FriendsResponse,
   GoalResponse,
   Granularity,
   HistoryResponse,
   LeaderboardPeriod,
   LeaderboardResponse,
+  LeaderboardScope,
   MeResponse,
   UserInfo,
 } from '../shared/api.ts';
@@ -69,11 +72,29 @@ export async function saveSettings(settings: UserSettings): Promise<void> {
 export const fetchGoal = (): Promise<GoalResponse> =>
   request('GET', `/api/goal?${new URLSearchParams({ tz: timeZone() }).toString()}`);
 
+export const fetchFriends = (): Promise<FriendsResponse> => request('GET', '/api/friends');
+
+export async function requestFriend(nickname: string): Promise<FriendStatus | 'none'> {
+  return (
+    await request<{ status: FriendStatus | 'none' }>('POST', '/api/friends/request', { nickname })
+  ).status;
+}
+
+export async function acceptFriend(nickname: string): Promise<void> {
+  await request('POST', '/api/friends/accept', { nickname });
+}
+
+/** Ends a friendship, or withdraws or declines a request. */
+export async function removeFriend(nickname: string): Promise<void> {
+  await request('DELETE', '/api/friends', { nickname });
+}
+
 export function fetchLeaderboard(
   slug: string,
   period: LeaderboardPeriod,
+  scope: LeaderboardScope,
 ): Promise<LeaderboardResponse> {
-  const query = new URLSearchParams({ period, tz: timeZone() });
+  const query = new URLSearchParams({ period, scope, tz: timeZone() });
   return request('GET', `/api/leaderboard/${encodeURIComponent(slug)}?${query.toString()}`);
 }
 

@@ -1,3 +1,4 @@
+import type { FriendStore } from '../friends.ts';
 import type { SseHub } from '../hub.ts';
 import type { AuthService } from '../auth.ts';
 import type { RateLimiter } from '../ratelimit.ts';
@@ -15,6 +16,7 @@ export interface RouteDeps {
   store: RoomStore;
   users: UserStore;
   study: StudyStore;
+  friends: FriendStore;
   /** Null when no mail transport is configured; accounts are then disabled. */
   auth: AuthService | null;
   sessions: Sessions;

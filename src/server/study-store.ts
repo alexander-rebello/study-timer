@@ -20,6 +20,7 @@ export class StudyStore implements SegmentSink {
   readonly #deleteEmpty: StatementSync;
   readonly #since: StatementSync;
   readonly #leaderboard: StatementSync;
+  readonly #friendsBoard: StatementSync;
 
   constructor(db: DatabaseSync) {
     this.#insert = db.prepare(
@@ -40,6 +41,21 @@ export class StudyStore implements SegmentSink {
        FROM study_segments s JOIN users u ON u.id = s.user_id
        WHERE s.end_ms > ?
          AND s.user_id IN (SELECT user_id FROM study_segments WHERE room_key = ?)
+       GROUP BY u.id
+       HAVING ms > 0
+       ORDER BY ms DESC, u.nickname
+       LIMIT ?`,
+    );
+    // You and your accepted friends, ranked by everything studied in the period.
+    this.#friendsBoard = db.prepare(
+      `SELECT u.id AS user_id, u.nickname AS nickname, SUM(s.end_ms - MAX(s.start_ms, ?)) AS ms
+       FROM study_segments s JOIN users u ON u.id = s.user_id
+       WHERE s.end_ms > ?
+         AND (s.user_id = ?
+           OR s.user_id IN (
+             SELECT addressee_id FROM friendships WHERE requester_id = ? AND status = 'accepted'
+             UNION
+             SELECT requester_id FROM friendships WHERE addressee_id = ? AND status = 'accepted'))
        GROUP BY u.id
        HAVING ms > 0
        ORDER BY ms DESC, u.nickname
@@ -73,12 +89,20 @@ export class StudyStore implements SegmentSink {
   }
 
   leaderboard(roomKey: string, sinceMs: number, limit: number): LeaderboardRow[] {
-    return this.#leaderboard.all(sinceMs, sinceMs, roomKey, limit).map((row) => {
-      const { user_id, nickname, ms } = row;
-      if (typeof user_id !== 'number' || typeof nickname !== 'string' || typeof ms !== 'number') {
-        throw new Error('Corrupt leaderboard row');
-      }
-      return { userId: user_id, nickname, ms };
-    });
+    return this.#leaderboard.all(sinceMs, sinceMs, roomKey, limit).map(toLeaderboardRow);
   }
+
+  friendsLeaderboard(userId: number, sinceMs: number, limit: number): LeaderboardRow[] {
+    return this.#friendsBoard
+      .all(sinceMs, sinceMs, userId, userId, userId, limit)
+      .map(toLeaderboardRow);
+  }
+}
+
+function toLeaderboardRow(row: Record<string, unknown>): LeaderboardRow {
+  const { user_id, nickname, ms } = row;
+  if (typeof user_id !== 'number' || typeof nickname !== 'string' || typeof ms !== 'number') {
+    throw new Error('Corrupt leaderboard row');
+  }
+  return { userId: user_id, nickname, ms };
 }

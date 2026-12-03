@@ -9,6 +9,7 @@ import { openDatabase } from '../src/server/db.ts';
 import type { MailMessage, Mailer } from '../src/server/mailer.ts';
 import type { Scheduler } from '../src/server/scheduler.ts';
 import { RoomStore } from '../src/server/store.ts';
+import { FriendStore } from '../src/server/friends.ts';
 import { StudyStore } from '../src/server/study-store.ts';
 import { UserStore } from '../src/server/users.ts';
 import type { PresenceInfo, RoomSnapshot } from '../src/shared/room.ts';
@@ -79,6 +80,7 @@ export async function startServer(options: StartOptions = {}): Promise<TestServe
     store,
     users: new UserStore(db),
     study: new StudyStore(db),
+    friends: new FriendStore(db),
     scheduler,
     mailer: options.accounts === false ? null : mailer,
     staticDir,

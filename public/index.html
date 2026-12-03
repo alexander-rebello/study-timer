@@ -194,7 +194,13 @@
         </main>
 
         <aside id="roomPanel" class="panel panel-right hidden" aria-label="Room">
-          <h2 id="roomTitle" class="panel-title">Room</h2>
+          <div class="panel-head">
+            <h2 id="roomTitle" class="panel-title">Room</h2>
+            <div id="boardScope" class="mini-seg hidden" role="group" aria-label="Leaderboard">
+              <button type="button" data-scope="room" aria-pressed="true">Room</button>
+              <button type="button" data-scope="friends" aria-pressed="false">Friends</button>
+            </div>
+          </div>
           <div id="boardRoom" class="fill hidden">
             <section id="presenceSection" class="presence-wrap hidden" aria-label="Here now">
               <ul id="presenceList" class="presence"></ul>
@@ -345,6 +351,21 @@
             </div>
           </div>
           <button id="installBtn" type="button" class="link start hidden">Install app</button>
+        </section>
+
+        <section id="friendsCard" class="card friends-card hidden" aria-label="Friends">
+          <div class="card-head">
+            <h2 class="label">Friends</h2>
+            <div id="friendsPager" class="pager hidden">
+              <button id="friendsPrev" type="button" aria-label="Previous page">‹</button>
+              <span id="friendsPage"></span>
+              <button id="friendsNext" type="button" aria-label="Next page">›</button>
+            </div>
+          </div>
+          <ul id="friendsList" class="friend-list"></ul>
+          <p id="friendsEmpty" class="msg hidden">
+            No friends yet. Add people with the + next to their name in a shared room.
+          </p>
         </section>
 
         <section id="dangerCard" class="card danger-card hidden" aria-label="Sign out and delete">

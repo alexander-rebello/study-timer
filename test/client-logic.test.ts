@@ -69,8 +69,8 @@ describe('presenceItems', () => {
         more: 3,
       }),
       [
-        { label: 'Ada', studying: true },
-        { label: 'Bob', studying: false },
+        { label: 'Ada', studying: true, nickname: 'Ada' },
+        { label: 'Bob', studying: false, nickname: 'Bob' },
         { label: '+3 more', studying: false },
         { label: '2 visitors', studying: false },
       ],

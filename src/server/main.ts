@@ -5,6 +5,7 @@ import { loadConfig } from './config.ts';
 import { openDatabase } from './db.ts';
 import { consoleMailer, createSmtpMailer, type Mailer } from './mailer.ts';
 import { RoomStore } from './store.ts';
+import { FriendStore } from './friends.ts';
 import { StudyStore } from './study-store.ts';
 import { UserStore } from './users.ts';
 
@@ -33,6 +34,7 @@ const app = createApp({
   store,
   users,
   study: new StudyStore(db),
+  friends: new FriendStore(db),
   mailer: chooseMailer(),
   staticDir: config.staticDir,
   roomTtlMs: ROOM_TTL_MS,

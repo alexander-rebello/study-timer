@@ -8,7 +8,9 @@ import {
   verifyLoginCode,
 } from './api.ts';
 import { Alarm } from './audio.ts';
-import { byId, initSegmented, show } from './dom.ts';
+import { byId, el, initSegmented, show } from './dom.ts';
+import { FriendsModel } from './friends.ts';
+import { paginate } from './pager.ts';
 import { Notice } from './notice.ts';
 import { LAST_PATH_KEY } from './last-path.ts';
 import { initPwa } from './pwa.ts';
@@ -39,6 +41,13 @@ const els = {
   clockSelect: byId('clockSelect', HTMLSelectElement),
   paletteSelect: byId('paletteSelect', HTMLSelectElement),
   installBtn: byId('installBtn', HTMLButtonElement),
+  friendsCard: byId('friendsCard', HTMLElement),
+  friendsList: byId('friendsList', HTMLUListElement),
+  friendsEmpty: byId('friendsEmpty', HTMLParagraphElement),
+  friendsPager: byId('friendsPager', HTMLDivElement),
+  friendsPrev: byId('friendsPrev', HTMLButtonElement),
+  friendsNext: byId('friendsNext', HTMLButtonElement),
+  friendsPage: byId('friendsPage', HTMLSpanElement),
   dangerCard: byId('dangerCard', HTMLElement),
   dangerRow: byId('dangerRow', HTMLDivElement),
   logoutBtn: byId('logoutBtn', HTMLButtonElement),
@@ -50,6 +59,7 @@ const els = {
 };
 
 const notice = new Notice(els.notice);
+const friends = new FriendsModel();
 const session = new Session();
 const prefs = new Preferences(localStorage, saveSettings, (message) => {
   notice.error(message);
@@ -86,6 +96,7 @@ function render(): void {
   show(els.signedOut, enabled && user === null);
   show(els.signedIn, user !== null);
   show(els.dangerCard, user !== null);
+  show(els.friendsCard, user !== null);
   show(els.emailForm, pendingEmail === null);
   show(els.codeForm, pendingEmail !== null);
   els.codeHint.textContent =
@@ -98,6 +109,8 @@ function render(): void {
 }
 session.onChange(() => {
   prefs.adopt(session.user !== null, session.settings);
+  if (session.user === null) friends.clear();
+  else loadFriends();
   render();
 });
 
@@ -178,6 +191,91 @@ els.logoutBtn.addEventListener('click', () => {
   void logout().then(() => {
     session.set(null);
   });
+});
+
+// --- Friends: one table of friends and open requests, paged so nothing scrolls ---
+
+const FRIEND_STATE_LABEL = {
+  friend: 'Friend',
+  incoming: 'Wants to add you',
+  outgoing: 'Request sent',
+} as const;
+const FALLBACK_ROW_PX = 40;
+let friendsPage = 0;
+
+function loadFriends(): void {
+  friends.load().catch((err: unknown) => {
+    say(err instanceof Error ? err.message : String(err), true);
+  });
+}
+
+function friendAction(
+  label: string,
+  symbol: string,
+  run: () => Promise<void>,
+  accept = false,
+): HTMLButtonElement {
+  const button = el('button', accept ? 'row-btn accept' : 'row-btn', symbol);
+  button.type = 'button';
+  button.title = label;
+  button.setAttribute('aria-label', label);
+  button.addEventListener('click', () => {
+    button.disabled = true;
+    run().catch((err: unknown) => {
+      say(err instanceof Error ? err.message : String(err), true);
+      button.disabled = false;
+    });
+  });
+  return button;
+}
+
+function renderFriends(): void {
+  const rowPx =
+    Number.parseFloat(getComputedStyle(els.friendsList).getPropertyValue('--row')) ||
+    FALLBACK_ROW_PX;
+  const size = Math.max(1, Math.floor(els.friendsList.clientHeight / rowPx));
+  const view = paginate(friends.entries, size, friendsPage);
+  friendsPage = view.page;
+  show(els.friendsEmpty, friends.entries.length === 0);
+  show(els.friendsPager, view.pages > 1);
+  els.friendsPage.textContent = `${String(view.page + 1)} / ${String(view.pages)}`;
+  els.friendsPrev.disabled = view.page === 0;
+  els.friendsNext.disabled = view.page >= view.pages - 1;
+  els.friendsList.replaceChildren(
+    ...view.items.map((entry) => {
+      const row = el('li', `friend-row ${entry.status}`);
+      const actions = el('span', 'row-actions');
+      const name = entry.nickname;
+      if (entry.status === 'incoming') {
+        actions.append(
+          friendAction(`Accept ${name}`, '✓', () => friends.accept(name), true),
+          friendAction(`Decline ${name}`, '×', () => friends.remove(name)),
+        );
+      } else if (entry.status === 'outgoing') {
+        actions.append(
+          friendAction(`Withdraw request to ${name}`, '×', () => friends.remove(name)),
+        );
+      } else {
+        actions.append(friendAction(`Remove ${name}`, '×', () => friends.remove(name)));
+      }
+      row.append(
+        el('span', 'friend-name', name),
+        el('span', 'friend-state', FRIEND_STATE_LABEL[entry.status]),
+        actions,
+      );
+      return row;
+    }),
+  );
+}
+friends.onChange(renderFriends);
+new ResizeObserver(renderFriends).observe(els.friendsList);
+els.friendsPrev.addEventListener('click', () => {
+  friendsPage -= 1;
+  renderFriends();
+});
+els.friendsNext.addEventListener('click', () => {
+  friendsPage += 1;
+  renderFriends();
 });
 
 // --- Preferences: synced to the account when signed in, otherwise kept on this device ---

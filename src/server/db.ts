@@ -63,6 +63,14 @@ const MIGRATIONS: readonly string[] = [
   UPDATE users SET active_subject_id = NULL;
   DELETE FROM subjects;
   ALTER TABLE users ADD COLUMN settings TEXT;`,
+  `CREATE TABLE friendships (
+    requester_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    addressee_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    status TEXT NOT NULL CHECK (status IN ('pending', 'accepted')),
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (requester_id, addressee_id)
+  );
+  CREATE INDEX friendships_addressee ON friendships (addressee_id);`,
 ];
 
 /**

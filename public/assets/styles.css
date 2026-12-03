@@ -842,6 +842,152 @@ option {
   pointer-events: none;
   z-index: 1;
 }
+/* ---- Friends ---- */
+.friend-btn {
+  margin-left: 6px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  font: 600 14px/1 var(--ui);
+  vertical-align: middle;
+  cursor: pointer;
+}
+.friend-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.friend-btn.pending {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.friend-btn:disabled {
+  opacity: 0.5;
+}
+.rank-row .friend-btn {
+  margin-left: 8px;
+}
+.rank-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.rank-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rank-name .friend-btn {
+  flex: none;
+}
+.mini-seg {
+  display: flex;
+  gap: 2px;
+}
+.mini-seg button {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: 11px var(--mono);
+  opacity: 0.6;
+  cursor: pointer;
+}
+.mini-seg button[aria-pressed='true'] {
+  color: var(--accent);
+  opacity: 1;
+}
+.mini-seg button:hover {
+  opacity: 1;
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 11px var(--mono);
+  color: var(--muted);
+}
+.pager button {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: 16px/1 var(--ui);
+  cursor: pointer;
+}
+.pager button:disabled {
+  opacity: 0.3;
+}
+.friends-card {
+  flex: 1 1 0;
+  min-height: 96px;
+  max-height: 300px;
+}
+.friend-list {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  list-style: none;
+}
+.friend-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  height: var(--row);
+  border-bottom: 1px solid var(--line);
+}
+.friend-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.friend-row.incoming .friend-name {
+  color: var(--accent);
+  font-weight: 600;
+}
+.friend-state {
+  font-size: 12px;
+  color: var(--muted);
+}
+.row-actions {
+  display: flex;
+  gap: 4px;
+}
+.row-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  font: 600 15px/1 var(--ui);
+  cursor: pointer;
+}
+.row-btn:hover {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+.row-btn.accept {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.row-btn:disabled {
+  opacity: 0.5;
+}
+
 /* ---- Panels: room ---- */
 .presence-wrap {
   max-height: 2.9em;
@@ -905,9 +1051,15 @@ option {
   max-width: 880px;
   margin: 0 auto;
   padding: 4px 16px 8px;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 16px;
-  align-content: start;
+}
+.profile > .card {
+  flex: none;
+}
+.profile > .friends-card {
+  flex: 1 1 0;
 }
 .card {
   display: flex;
@@ -1020,7 +1172,7 @@ option {
   /* One column, centred on both axes. */
   .profile {
     max-width: 480px;
-    align-content: center;
+    justify-content: center;
     gap: 12px;
     padding: 0 16px 16px;
   }

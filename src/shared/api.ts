@@ -48,6 +48,23 @@ export interface HistoryResponse {
   totalMs: number;
 }
 
+/** How a person relates to you: a friend, someone who asked you, or someone you asked. */
+export type FriendStatus = 'friend' | 'incoming' | 'outgoing';
+
+export interface FriendEntry {
+  nickname: string;
+  status: FriendStatus;
+}
+
+export interface FriendsResponse {
+  friends: FriendEntry[];
+}
+
+export const FRIEND_REQUEST_LIMIT = 30;
+
+export const LEADERBOARD_SCOPES = ['room', 'friends'] as const;
+export type LeaderboardScope = (typeof LEADERBOARD_SCOPES)[number];
+
 export const LEADERBOARD_PERIODS = ['day', 'week', 'month', 'all'] as const;
 export type LeaderboardPeriod = (typeof LEADERBOARD_PERIODS)[number];
 
@@ -60,6 +77,7 @@ export interface LeaderboardEntry {
 
 export interface LeaderboardResponse {
   period: LeaderboardPeriod;
+  scope: LeaderboardScope;
   entries: LeaderboardEntry[];
 }
 

@@ -18,6 +18,7 @@ The root URL (`/`) is your **personal timer**: private to you, and shared across
 - **Study history**: time studied while signed in, shown as daily, weekly, monthly and yearly bar charts in the left panel (a small selector in its corner picks the span). The panel starts hidden on the personal timer and open in a shared room.
 - **Daily goal and streaks**: set a goal in minutes, see today's progress and your current streak.
 - **Per-room leaderboard** (today, week, all time) for group rooms. Only nicknames are shown, never emails.
+- **Friends**: a + next to a name in a room (leaderboard or the "here now" strip) sends a request; it turns into an x that withdraws it. You can only ask people you have shared a shared room with, either connected together right now or both having studied there. Requests and friends live in one table on the profile page, where you accept, decline or remove. The leaderboard has a small Room / Friends switch; the friends view ranks you and your friends by total study time in any room. Friends see each other's totals, so nothing is shared until a request is accepted.
 - **Installable app**: a web app manifest, icons and a small service worker let browsers install it like an app.
 - **Persistence** in SQLite. Timer rooms expire after 7 days without changes; study history is kept until you delete your account.
 
@@ -85,23 +86,27 @@ SSE needs response buffering disabled and a long read timeout. See [`nginx.conf.
 
 ## HTTP API
 
-| Method  | Path                     | Description                                          |
-| ------- | ------------------------ | ---------------------------------------------------- |
-| `GET`   | `/`, `/:slug`            | App shell (personal timer, group room)               |
-| `GET`   | `/api/events/:slug`      | SSE stream of group room snapshots                   |
-| `POST`  | `/api/room/:slug`        | Apply an action to a group room                      |
-| `GET`   | `/api/private/events`    | SSE stream of your personal room                     |
-| `POST`  | `/api/private/room`      | Apply an action to your personal room                |
-| `GET`   | `/api/new-room`          | A random free-form room name                         |
-| `GET`   | `/api/me`                | Current user and whether accounts are enabled        |
-| `PATCH` | `/api/me`                | Change nickname or daily goal                        |
-| `PUT`   | `/api/settings`          | Save appearance, alarm and suggestion settings       |
-| `POST`  | `/api/auth/request`      | Email a login code                                   |
-| `POST`  | `/api/auth/verify`       | Exchange email and code for a session cookie         |
-| `POST`  | `/api/auth/logout`       | End the session                                      |
-| `GET`   | `/api/history`           | Your studied time (`granularity`, `tz` query params) |
-| `GET`   | `/api/leaderboard/:slug` | Room ranking (`period`, `tz` query params)           |
-| `GET`   | `/healthz`               | Health check                                         |
+| Method   | Path                     | Description                                          |
+| -------- | ------------------------ | ---------------------------------------------------- |
+| `GET`    | `/`, `/:slug`            | App shell (personal timer, group room)               |
+| `GET`    | `/api/events/:slug`      | SSE stream of group room snapshots                   |
+| `POST`   | `/api/room/:slug`        | Apply an action to a group room                      |
+| `GET`    | `/api/private/events`    | SSE stream of your personal room                     |
+| `POST`   | `/api/private/room`      | Apply an action to your personal room                |
+| `GET`    | `/api/new-room`          | A random free-form room name                         |
+| `GET`    | `/api/me`                | Current user and whether accounts are enabled        |
+| `PATCH`  | `/api/me`                | Change nickname or daily goal                        |
+| `PUT`    | `/api/settings`          | Save appearance, alarm and suggestion settings       |
+| `POST`   | `/api/auth/request`      | Email a login code                                   |
+| `POST`   | `/api/auth/verify`       | Exchange email and code for a session cookie         |
+| `POST`   | `/api/auth/logout`       | End the session                                      |
+| `GET`    | `/api/history`           | Your studied time (`granularity`, `tz` query params) |
+| `GET`    | `/api/leaderboard/:slug` | Ranking (`period`, `tz`, `scope=room\|friends`)      |
+| `GET`    | `/api/friends`           | Friends and open requests                            |
+| `POST`   | `/api/friends/request`   | Ask someone (`{nickname}`); asking back accepts      |
+| `POST`   | `/api/friends/accept`    | Accept a request                                     |
+| `DELETE` | `/api/friends`           | Withdraw, decline or remove                          |
+| `GET`    | `/healthz`               | Health check                                         |
 
 Shared room streams also send an `event: presence` message listing who is in the room. Writes require `Content-Type: application/json`. Room actions:
 
@@ -129,7 +134,7 @@ src/
     stats.ts          Time-zone aware bucketing, daily totals, streaks
     auth.ts, sessions.ts   Passwordless login, sessions, profile, account deletion
     db.ts             SQLite connection and migrations
-    store.ts, users.ts, study-store.ts   Persistence
+    store.ts, users.ts, friends.ts, study-store.ts   Persistence
     hub.ts, scheduler.ts, mailer.ts, ratelimit.ts, http.ts, static.ts, slug.ts, config.ts
   client/             Browser code, compiled to dist/public/assets/js
 public/               HTML, CSS, manifest, service worker, icons (copied into dist/public)

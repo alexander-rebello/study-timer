@@ -46,7 +46,7 @@ function sha256(value: string): string {
   return crypto.createHash('sha256').update(value).digest('hex');
 }
 
-function nicknameKey(nickname: string): string {
+export function nicknameKey(nickname: string): string {
   return nickname.normalize('NFKC').toLowerCase();
 }
 

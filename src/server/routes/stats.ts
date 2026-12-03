@@ -1,11 +1,13 @@
 import {
   GRANULARITIES,
   LEADERBOARD_PERIODS,
+  LEADERBOARD_SCOPES,
   type Granularity,
   type GoalResponse,
   type HistoryResponse,
   type LeaderboardPeriod,
   type LeaderboardResponse,
+  type LeaderboardScope,
 } from '../../shared/api.ts';
 import { HttpError, sendJson } from '../http.ts';
 import { route, type Route } from '../router.ts';
@@ -87,15 +89,20 @@ export function statsRoutes(d: RouteDeps): Route[] {
       ({ req, res, params, query, now }) => {
         const period: LeaderboardPeriod = oneOf(query.get('period'), LEADERBOARD_PERIODS, 'period');
         const timeZone = timeZoneParam(query);
-        const viewer = d.sessions.user(req);
+        const scope: LeaderboardScope =
+          query.get('scope') === null
+            ? 'room'
+            : oneOf(query.get('scope'), LEADERBOARD_SCOPES, 'scope');
+        const viewer = scope === 'friends' ? d.sessions.require(req) : d.sessions.user(req);
         d.flushIfStale(now);
-        const rows = d.study.leaderboard(
-          params[0] ?? '',
-          periodStart(period, now, timeZone),
-          LEADERBOARD_SIZE,
-        );
+        const since = periodStart(period, now, timeZone);
+        const rows =
+          scope === 'friends' && viewer
+            ? d.study.friendsLeaderboard(viewer.id, since, LEADERBOARD_SIZE)
+            : d.study.leaderboard(params[0] ?? '', since, LEADERBOARD_SIZE);
         const body: LeaderboardResponse = {
           period,
+          scope,
           entries: rows.map((row, i) => ({
             rank: i + 1,
             nickname: row.nickname,

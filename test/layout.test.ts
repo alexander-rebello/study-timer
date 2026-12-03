@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { LeaderboardEntry } from '../src/shared/api.ts';
 import { handAngles } from '../src/client/hands.ts';
+import { paginate } from '../src/client/pager.ts';
 import { visibleEntries } from '../src/client/ranking.ts';
 import {
   DIGIT_WIDTH,
@@ -87,5 +88,21 @@ describe('analog clock hands', () => {
 
   it('wraps the hour hand around a 12-hour dial', () => {
     assert.equal(handAngles('13:00:00').hour, 30);
+  });
+});
+
+describe('paginate', () => {
+  const items = [1, 2, 3, 4, 5];
+
+  it('splits into pages and reports the page count', () => {
+    assert.deepEqual(paginate(items, 2, 0), { items: [1, 2], page: 0, pages: 3 });
+    assert.deepEqual(paginate(items, 2, 2), { items: [5], page: 2, pages: 3 });
+  });
+
+  it('clamps the page and the size, and handles an empty list', () => {
+    assert.equal(paginate(items, 2, 9).page, 2);
+    assert.equal(paginate(items, 2, -3).page, 0);
+    assert.deepEqual(paginate(items, 0, 0).items, [1]);
+    assert.deepEqual(paginate([], 4, 0), { items: [], page: 0, pages: 1 });
   });
 });

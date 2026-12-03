@@ -56,6 +56,14 @@ export class StudyTracker {
     this.#sync(roomKey, now);
   }
 
+  /** True when both people are connected to the same shared room right now. */
+  coPresent(a: number, b: number): boolean {
+    for (const [roomKey, users] of this.#presence) {
+      if (!roomKey.startsWith('~') && users.has(a) && users.has(b)) return true;
+    }
+    return false;
+  }
+
   /** Users currently being credited in a room. */
   studying(roomKey: string, now: number): Set<number> {
     this.#sync(roomKey, now);
