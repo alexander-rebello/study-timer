@@ -148,15 +148,19 @@ export function applyAction(current: Room, input: RoomAction, now: number): Appl
   }
 }
 
-/** Replaces the countdown: a running room keeps running, anything else goes idle. */
+/** Replaces the countdown and stops it: changing the setup always leaves a room idle, never running. */
 function restart(room: Room, now: number, durationMs: number, changes: Partial<Room>): ApplyResult {
-  const base = { ...room, ...changes, durationMs, remainingMs: durationMs, updatedAt: now };
   return {
     ok: true,
-    room:
-      room.status === 'running'
-        ? { ...base, status: 'running', endTimestamp: now + durationMs }
-        : { ...base, status: 'idle', endTimestamp: null },
+    room: {
+      ...room,
+      ...changes,
+      durationMs,
+      remainingMs: durationMs,
+      status: 'idle',
+      endTimestamp: null,
+      updatedAt: now,
+    },
   };
 }
 

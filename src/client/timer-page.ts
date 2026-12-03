@@ -413,7 +413,7 @@ els.copyBtn.addEventListener('click', () => {
   });
 });
 
-// Switching mode keeps a running countdown running; the server restarts it with the remembered values.
+// Switching mode stops the countdown; the server loads the remembered values for the new mode.
 initSegmented(els.modeTabs, 'mode', ['timer', 'pomodoro'] as const, (mode) => {
   if (mode === room.mode) return;
   if (mode === 'pomodoro') {

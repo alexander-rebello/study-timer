@@ -56,11 +56,12 @@ describe('applyAction', () => {
     assert.equal(room.endTimestamp, null);
   });
 
-  it('set on a running room restarts it with the new duration', () => {
+  it('set on a running room stops it at the new duration', () => {
     let room = apply(createRoom('abc', T0), { action: 'start' }, T0);
     room = apply(room, { action: 'set', durationMs: 90_000 }, T0 + 1_000);
-    assert.equal(room.status, 'running');
-    assert.equal(room.endTimestamp, T0 + 1_000 + 90_000);
+    assert.equal(room.status, 'idle');
+    assert.equal(room.endTimestamp, null);
+    assert.equal(room.remainingMs, 90_000);
   });
 
   it('set on a paused room makes it idle', () => {
@@ -189,15 +190,16 @@ describe('pomodoro', () => {
     assert.equal(room.durationMs, 30 * 60_000);
   });
 
-  it('restarts a running room when reconfigured', () => {
+  it('stops a running room when reconfigured', () => {
     const running = apply(pomodoro(), { action: 'start' }, T0);
     const room = apply(
       running,
       { action: 'pomodoro', focusMs: 50 * 60_000, breakMs: 10 * 60_000 },
       T0 + 1000,
     );
-    assert.equal(room.status, 'running');
-    assert.equal(room.endTimestamp, T0 + 1000 + 50 * 60_000);
+    assert.equal(room.status, 'idle');
+    assert.equal(room.endTimestamp, null);
+    assert.equal(room.remainingMs, 50 * 60_000);
   });
 
   it('rejects out-of-range phase lengths', () => {
