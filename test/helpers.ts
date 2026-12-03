@@ -50,7 +50,9 @@ export interface TestServer {
   stop: () => Promise<void>;
 }
 
-export interface StartOptions extends Partial<Pick<AppOptions, 'authRateLimits' | 'trustProxy'>> {
+export interface StartOptions extends Partial<
+  Pick<AppOptions, 'authRateLimits' | 'trustProxy' | 'writesPerMinute' | 'maxStreamsPerIp'>
+> {
   accounts?: boolean;
   startMs?: number;
 }
@@ -87,6 +89,8 @@ export async function startServer(options: StartOptions = {}): Promise<TestServe
     keepaliveMs: 60_000,
     now: () => now,
     ...(options.authRateLimits ? { authRateLimits: options.authRateLimits } : {}),
+    ...(options.writesPerMinute === undefined ? {} : { writesPerMinute: options.writesPerMinute }),
+    ...(options.maxStreamsPerIp === undefined ? {} : { maxStreamsPerIp: options.maxStreamsPerIp }),
     ...(options.trustProxy === undefined ? {} : { trustProxy: options.trustProxy }),
   });
   await new Promise<void>((resolve) => app.server.listen(0, '127.0.0.1', resolve));

@@ -13,13 +13,14 @@ The root URL (`/`) is your **personal timer**: private to you, and shared across
 - **Who is here**: shared rooms show who is connected and who is studying right now.
 - **Alarm**: Web Audio chime that plays for at most 15 seconds, plus a browser notification when the tab is in the background. The browser asks for notification permission on your first interaction; both are switches on the profile page.
 - **One screen, no scrolling or popups**: the timer and its settings share one page. On wide screens your stats sit on the left and the room on the right (both hideable) with the timer exactly centred; on phones they open as full-page panels. A phone held sideways shows only a large LED clock.
-- **Look**: light and dark themes (following the system or chosen), five colour palettes that each have a dark and a light variant, and three watch types (digital LED, digital flat, analog). Chosen on the profile page. Settings sync to your account when signed in and live in the browser otherwise.
+- **Look**: light and dark themes (following the system or chosen), five colour palettes that each have a dark and a light variant, and two watch types (digital and analog). Chosen on the profile page. Settings sync to your account when signed in and live in the browser otherwise.
 - **Passwordless accounts**: enter an email, receive a 6-digit code, done. No password. Choose and change a nickname, or delete your account and all its data.
 - **Study history**: time studied while signed in, shown as daily, weekly, monthly and yearly bar charts in the left panel (a small selector in its corner picks the span). The panel starts hidden on the personal timer and open in a shared room.
 - **Daily goal and streaks**: set a goal in minutes, see today's progress and your current streak.
 - **Per-room leaderboard** (today, week, all time) for group rooms. Only nicknames are shown, never emails.
-- **Friends**: a + next to a name in a room (leaderboard or the "here now" strip) sends a request; it turns into an x that withdraws it. You can only ask people you have shared a shared room with, either connected together right now or both having studied there. Requests and friends live in one table on the profile page, where you accept, decline or remove. The leaderboard has a small Room / Friends switch; the friends view ranks you and your friends by total study time in any room. Friends see each other's totals, so nothing is shared until a request is accepted.
+- **Friends**: the word "Add" appears on hover next to a name in a room (leaderboard or the "here now" strip) and sends a request; it then reads "Withdraw". You can only ask people you have shared a shared room with, either connected together right now or both having studied there. Requests and friends live in one table on the profile page, where you accept, decline or remove. The leaderboard has a small Room / Friends switch; the friends view ranks you and your friends by total study time in any room. Friends see each other's totals, so nothing is shared until a request is accepted.
 - **Installable app**: a web app manifest, icons and a small service worker let browsers install it like an app.
+- **Leaving a room**: a door icon next to the stats button takes you back to your personal timer.
 - **Persistence** in SQLite. Timer rooms expire after 7 days without changes; study history is kept until you delete your account.
 
 ### How study time is counted
@@ -66,6 +67,8 @@ For development, `npm run dev` builds the client and restarts the server on chan
 | `SMTP_URL`    | unset                              | SMTP server for login emails, e.g. `smtps://user:pass@smtp.example.com` |
 | `MAIL_FROM`   | `Study Timer <no-reply@localhost>` | Sender of login emails                                                  |
 | `TRUST_PROXY` | unset                              | Set to `1` behind a reverse proxy so rate limits use `X-Real-IP`        |
+
+Security: a strict Content-Security-Policy (scripts and styles only from the app itself), `nosniff`, no framing, JSON-only writes, per-IP limits on login, on all other writes (300 per minute) and on open event streams (100 per address). Behind a proxy set `TRUST_PROXY=1` or every client shares the proxy's limit.
 
 Without `SMTP_URL`, development (`NODE_ENV` not `production`) prints login codes to the console. In production, accounts, history and leaderboards are disabled and the timers keep working.
 

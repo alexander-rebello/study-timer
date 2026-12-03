@@ -3,8 +3,8 @@ import type { FriendsModel } from './friends.ts';
 import type { Session } from './session.ts';
 
 /**
- * Builds the small button shown next to a person's name: a plus asks (or accepts their request),
- * and once you have asked it becomes an x that withdraws the request. Friends and you get none.
+ * Builds the word shown next to a person's name on hover: "Add" asks (or accepts their request),
+ * and once you have asked it reads "Withdraw". Friends and you get none.
  */
 export function createFriendButtons(
   session: Session,
@@ -22,7 +22,8 @@ export function createFriendButtons(
       : status === 'incoming'
         ? `Accept friend request from ${nickname}`
         : `Add ${nickname} as a friend`;
-    const button = el('button', pending ? 'friend-btn pending' : 'friend-btn', pending ? '×' : '+');
+    const word = pending ? 'Withdraw' : status === 'incoming' ? 'Accept' : 'Add';
+    const button = el('button', pending ? 'friend-btn pending' : 'friend-btn', word);
     button.type = 'button';
     button.title = label;
     button.setAttribute('aria-label', label);

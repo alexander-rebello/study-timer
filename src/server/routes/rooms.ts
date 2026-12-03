@@ -1,5 +1,5 @@
 import { isReservedSlug } from '../../shared/room.ts';
-import { HttpError, readJson, sendJson, sendText } from '../http.ts';
+import { HttpError, clientIp, readJson, sendJson, sendText } from '../http.ts';
 import { parseAction } from '../room.ts';
 import { targetFor, type RoomTarget } from '../rooms.ts';
 import { route, type Ctx, type Route } from '../router.ts';
@@ -21,6 +21,9 @@ export function roomRoutes(d: RouteDeps): Route[] {
   };
 
   const openEvents = ({ req, res, now }: Ctx, target: RoomTarget): Promise<void> => {
+    const release = d.streamLimiter.acquire(clientIp(req, d.trustProxy));
+    if (!release) throw new HttpError(429, 'Too many open connections from your network');
+    res.on('close', release);
     d.rooms.open(res, target, d.sessions.user(req), now);
     return Promise.resolve();
   };

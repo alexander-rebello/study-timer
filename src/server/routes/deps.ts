@@ -1,7 +1,7 @@
 import type { FriendStore } from '../friends.ts';
 import type { SseHub } from '../hub.ts';
 import type { AuthService } from '../auth.ts';
-import type { RateLimiter } from '../ratelimit.ts';
+import type { ConnectionLimiter, RateLimiter } from '../ratelimit.ts';
 import type { RoomRuntime } from '../rooms.ts';
 import type { Sessions } from '../sessions.ts';
 import type { StaticFile } from '../static.ts';
@@ -26,6 +26,7 @@ export interface RouteDeps {
   index: StaticFile;
   requestLimiter: RateLimiter;
   verifyLimiter: RateLimiter;
+  streamLimiter: ConnectionLimiter;
   trustProxy: boolean;
   requireAuth: () => AuthService;
   /** Persists in-flight study time before reads, at most every few seconds. */

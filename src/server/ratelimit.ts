@@ -1,3 +1,28 @@
+/** Caps how many long-lived connections one client address may hold open at once. */
+export class ConnectionLimiter {
+  readonly #open = new Map<string, number>();
+  readonly #max: number;
+
+  constructor(max: number) {
+    this.#max = max;
+  }
+
+  /** Returns a release function, or null when the address is at its limit. */
+  acquire(key: string): (() => void) | null {
+    const count = this.#open.get(key) ?? 0;
+    if (count >= this.#max) return null;
+    this.#open.set(key, count + 1);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const left = (this.#open.get(key) ?? 1) - 1;
+      if (left <= 0) this.#open.delete(key);
+      else this.#open.set(key, left);
+    };
+  }
+}
+
 interface Window {
   count: number;
   resetAt: number;

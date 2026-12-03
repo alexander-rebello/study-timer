@@ -26,7 +26,8 @@ export function initLeaderboard(
   friendButton: FriendButtonFactory,
 ): void {
   const scopeTabs = byId('boardScope', HTMLDivElement);
-  const tabs = byId('leaderboardTabs', HTMLDivElement);
+  const periodSelect = byId('leaderboardPeriod', HTMLSelectElement);
+  const tools = byId('boardTools', HTMLDivElement);
   const list = byId('leaderboardList', HTMLOListElement);
   const empty = byId('leaderboardEmpty', HTMLParagraphElement);
   const hint = byId('leaderboardHint', HTMLParagraphElement);
@@ -114,7 +115,10 @@ export function initLeaderboard(
     if (panels.isOpen('right')) load();
   });
 
-  initSegmented(tabs, 'period', LEADERBOARD_PERIODS, (value) => {
+  show(tools, true);
+  periodSelect.addEventListener('change', () => {
+    const value = LEADERBOARD_PERIODS.find((p) => p === periodSelect.value);
+    if (value === undefined) return;
     period = value;
     load();
   });

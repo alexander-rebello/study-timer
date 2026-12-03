@@ -248,15 +248,15 @@ function renderFriends(): void {
       const name = entry.nickname;
       if (entry.status === 'incoming') {
         actions.append(
-          friendAction(`Accept ${name}`, '✓', () => friends.accept(name), true),
-          friendAction(`Decline ${name}`, '×', () => friends.remove(name)),
+          friendAction(`Accept ${name}`, 'Accept', () => friends.accept(name), true),
+          friendAction(`Decline ${name}`, 'Decline', () => friends.remove(name)),
         );
       } else if (entry.status === 'outgoing') {
         actions.append(
-          friendAction(`Withdraw request to ${name}`, '×', () => friends.remove(name)),
+          friendAction(`Withdraw request to ${name}`, 'Withdraw', () => friends.remove(name)),
         );
       } else {
-        actions.append(friendAction(`Remove ${name}`, '×', () => friends.remove(name)));
+        actions.append(friendAction(`Remove ${name}`, 'Remove', () => friends.remove(name)));
       }
       row.append(
         el('span', 'friend-name', name),

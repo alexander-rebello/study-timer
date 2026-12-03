@@ -1,10 +1,10 @@
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import { FriendStore } from './friends.ts';
 import { AuthService } from './auth.ts';
-import { HttpError, sendJson, sendText } from './http.ts';
+import { HttpError, clientIp, sendJson, sendText } from './http.ts';
 import { SseHub } from './hub.ts';
 import type { Mailer } from './mailer.ts';
-import { RateLimiter } from './ratelimit.ts';
+import { ConnectionLimiter, RateLimiter } from './ratelimit.ts';
 import { RoomRuntime } from './rooms.ts';
 import { match } from './router.ts';
 import { accountRoutes } from './routes/account.ts';
@@ -24,6 +24,33 @@ const DEFAULT_ROOM_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const DEFAULT_KEEPALIVE_MS = 25_000;
 const FLUSH_MIN_INTERVAL_MS = 5_000;
 const HOUR_MS = 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+/** Generous enough for a classroom behind one address, tight enough to stop scripted floods. */
+const DEFAULT_WRITES_PER_MINUTE = 300;
+const DEFAULT_STREAMS_PER_IP = 100;
+
+/**
+ * The page loads only its own scripts and styles. `connect-src 'self'` covers the event stream and
+ * API; nothing may frame the app.
+ */
+const SECURITY_HEADERS: Readonly<Record<string, string>> = {
+  'Content-Security-Policy': [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "img-src 'self' data:",
+    "connect-src 'self'",
+    "manifest-src 'self'",
+    "worker-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; '),
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'same-origin',
+};
 
 export interface AppOptions {
   store: RoomStore;
@@ -37,6 +64,10 @@ export interface AppOptions {
   keepaliveMs?: number;
   /** Trust X-Real-IP from a reverse proxy when rate limiting by client address. */
   trustProxy?: boolean;
+  /** Per-IP limit on state-changing API requests per minute (login has its own limits). */
+  writesPerMinute?: number;
+  /** Most event streams one address may hold open. */
+  maxStreamsPerIp?: number;
   /** Per-IP hourly limits for requesting and verifying login codes. */
   authRateLimits?: { request: number; verify: number };
   now?: () => number;
@@ -100,6 +131,7 @@ export function createApp(options: AppOptions): App {
     index,
     requestLimiter: new RateLimiter(options.authRateLimits?.request ?? 10, HOUR_MS),
     verifyLimiter: new RateLimiter(options.authRateLimits?.verify ?? 30, HOUR_MS),
+    streamLimiter: new ConnectionLimiter(options.maxStreamsPerIp ?? DEFAULT_STREAMS_PER_IP),
     trustProxy: options.trustProxy ?? false,
     requireAuth: () => {
       if (!auth) throw new HttpError(503, 'Accounts are not enabled on this server');
@@ -113,6 +145,10 @@ export function createApp(options: AppOptions): App {
       }
     },
   };
+  const writeLimiter = new RateLimiter(
+    options.writesPerMinute ?? DEFAULT_WRITES_PER_MINUTE,
+    MINUTE_MS,
+  );
   const routes = [
     ...roomRoutes(deps),
     ...accountRoutes(deps),
@@ -124,6 +160,14 @@ export function createApp(options: AppOptions): App {
     // Parse the target directly rather than via `new URL(req.url, host)`: a malformed Host header must not throw.
     const [pathname = '/', queryString = ''] = (req.url ?? '/').split('?', 2);
     const method = req.method ?? 'GET';
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
+
+    const isWrite = method !== 'GET' && method !== 'HEAD';
+    if (isWrite && pathname.startsWith('/api/') && !pathname.startsWith('/api/auth/')) {
+      if (!writeLimiter.hit(clientIp(req, deps.trustProxy), clock())) {
+        throw new HttpError(429, 'Too many requests. Slow down');
+      }
+    }
 
     if (method === 'GET') {
       const asset = assets.get(pathname);

@@ -43,6 +43,7 @@ const GOAL_REFRESH_MS = 60_000;
 const els = {
   connDot: byId('connDot', HTMLSpanElement),
   copyBtn: byId('copyBtn', HTMLButtonElement),
+  leaveBtn: byId('leaveBtn', HTMLAnchorElement),
   slugLabel: byId('slugLabel', HTMLSpanElement),
   wallClock: byId('wallClock', HTMLSpanElement),
   personalToggle: byId('personalToggle', HTMLButtonElement),
@@ -88,17 +89,14 @@ const prefs = new Preferences(localStorage, saveSettings, (message) => {
 interface Readout {
   set: (text: string) => void;
 }
-let clock: Readout = new SegmentClock(els.display, true);
+let clock: Readout = new SegmentClock(els.display);
 let clockStyle: string | null = null;
 /** Redraws the display with the chosen watch type; the next tick fills in the time. */
 function setClockStyle(style: UserSettings['clock']): void {
   if (style === clockStyle) return;
   clockStyle = style;
   els.display.dataset.style = style;
-  clock =
-    style === 'analog'
-      ? new AnalogClock(els.display)
-      : new SegmentClock(els.display, style === 'led');
+  clock = style === 'analog' ? new AnalogClock(els.display) : new SegmentClock(els.display);
 }
 
 let room: RoomSnapshot = {
@@ -326,6 +324,7 @@ session.onChange(renderSession);
 
 els.slugLabel.textContent = roomName;
 show(els.copyBtn, target !== null);
+show(els.leaveBtn, target !== null);
 els.roomTitle.textContent = target === null ? 'Study together' : 'Leaderboard';
 show(els.boardRoom, target !== null);
 show(els.joinSection, target === null);

@@ -28,15 +28,12 @@ interface DigitNodes {
 /** Seven-segment readout. Unlit segments stay faintly visible, like a real LED display. */
 export class SegmentClock {
   readonly #container: HTMLElement;
-  readonly #slant: number;
   #shape = '';
   #text = '';
   #digits: DigitNodes[] = [];
 
-  /** `slanted` gives the italic LED look; unslanted is the flat LCD look. */
-  constructor(container: HTMLElement, slanted: boolean) {
+  constructor(container: HTMLElement) {
     this.#container = container;
-    this.#slant = slanted ? SLANT_DEG : 0;
   }
 
   set(text: string): void {
@@ -57,7 +54,7 @@ export class SegmentClock {
       focusable: 'false',
     });
     const group = svgNode('g', {
-      transform: `translate(${String(SLANT_PADDING)} 0) skewX(${String(-this.#slant)})`,
+      transform: `translate(${String(SLANT_PADDING)} 0) skewX(${String(-SLANT_DEG)})`,
     });
     this.#digits = [];
     for (const glyph of layout.glyphs) {

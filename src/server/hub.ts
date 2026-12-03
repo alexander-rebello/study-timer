@@ -63,6 +63,8 @@ export class SseHub {
 }
 
 export function writeFrame(res: ServerResponse, event: string | null, data: unknown): void {
+  // A stream can already be ending (shutdown, or a peer that just left) while others are notified.
+  if (res.writableEnded || res.destroyed) return;
   const name = event === null ? '' : `event: ${event}\n`;
   res.write(`${name}data: ${JSON.stringify(data)}\n\n`);
 }

@@ -639,12 +639,6 @@ option {
 .clock.break {
   --digit: var(--break);
 }
-.clock[data-style='flat'] {
-  --ghost: 0.12;
-}
-.clock[data-style='flat'] svg {
-  filter: none;
-}
 .analog .face {
   fill: var(--panel);
   stroke: var(--line);
@@ -844,44 +838,36 @@ option {
 }
 /* ---- Friends ---- */
 .friend-btn {
-  margin-left: 6px;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 50%;
+  flex: none;
+  margin-left: 8px;
+  padding: 2px 4px;
+  border: 0;
   background: none;
   color: var(--muted);
-  font: 600 14px/1 var(--ui);
-  vertical-align: middle;
+  font: 12px var(--ui);
+  opacity: 0;
   cursor: pointer;
-}
-.friend-btn:hover {
-  color: var(--accent);
-  border-color: var(--accent);
 }
 .friend-btn.pending {
   color: var(--accent);
-  border-color: var(--accent);
+}
+.rank-row:hover .friend-btn,
+.presence-item:hover .friend-btn,
+.friend-btn:focus-visible {
+  opacity: 1;
+}
+.friend-btn:hover {
+  color: var(--accent);
+  text-decoration: underline;
 }
 .friend-btn:disabled {
   opacity: 0.5;
 }
-.rank-row .friend-btn {
-  margin-left: 8px;
-}
-.rank-name {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-.rank-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.rank-name .friend-btn {
-  flex: none;
+/* Touch screens have no hover, so the word stays visible there. */
+@media (hover: none) {
+  .friend-btn {
+    opacity: 0.8;
+  }
 }
 .mini-seg {
   display: flex;
@@ -966,26 +952,31 @@ option {
   gap: 4px;
 }
 .row-btn {
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 50%;
+  padding: 4px 6px;
+  border: 0;
   background: none;
   color: var(--muted);
-  font: 600 15px/1 var(--ui);
+  font: 13px var(--ui);
   cursor: pointer;
 }
 .row-btn:hover {
   color: var(--danger);
-  border-color: var(--danger);
+  text-decoration: underline;
 }
 .row-btn.accept {
   color: var(--accent);
-  border-color: var(--accent);
+  font-weight: 600;
+}
+.row-btn.accept:hover {
+  color: var(--accent);
 }
 .row-btn:disabled {
   opacity: 0.5;
+}
+.head-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 /* ---- Panels: room ---- */
@@ -1036,6 +1027,11 @@ option {
   color: var(--muted);
 }
 .rank-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.rank-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

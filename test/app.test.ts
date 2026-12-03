@@ -480,3 +480,62 @@ describe('study history and leaderboard', () => {
     assert.equal((await guest.fetch('/api/leaderboard/study?period=day&tz=Nope/Zone')).status, 400);
   });
 });
+
+describe('security headers and abuse limits', () => {
+  it('sends a strict content security policy and hardening headers on every kind of response', async () => {
+    const server = await startServer();
+    try {
+      for (const path of ['/', '/api/me', '/assets/styles.css', '/nope/not/here']) {
+        const res = await fetch(`${server.base}${path}`);
+        const csp = res.headers.get('content-security-policy') ?? '';
+        assert.match(csp, /default-src 'self'/, path);
+        assert.match(csp, /script-src 'self'(?!.*unsafe)/, path);
+        assert.match(csp, /frame-ancestors 'none'/, path);
+        assert.equal(res.headers.get('x-content-type-options'), 'nosniff', path);
+        assert.equal(res.headers.get('x-frame-options'), 'DENY', path);
+        await res.arrayBuffer();
+      }
+    } finally {
+      await server.stop();
+    }
+  });
+
+  it('limits state-changing API requests per address but not reads or login', async () => {
+    const server = await startServer({ writesPerMinute: 3 });
+    try {
+      const post = (): Promise<Response> =>
+        fetch(`${server.base}/api/room/limit`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'reset' }),
+        });
+      const statuses: number[] = [];
+      for (let i = 0; i < 5; i++) statuses.push((await post()).status);
+      assert.deepEqual(statuses, [200, 200, 200, 429, 429]);
+      assert.equal((await fetch(`${server.base}/api/me`)).status, 200);
+
+      server.advance(61_000);
+      assert.equal((await post()).status, 200, 'the window resets');
+    } finally {
+      await server.stop();
+    }
+  });
+
+  it('caps open event streams per address and frees the slot when one closes', async () => {
+    const server = await startServer({ maxStreamsPerIp: 2 });
+    try {
+      const a = await new Browser(server.base).subscribe('/api/events/capped');
+      const b = await new Browser(server.base).subscribe('/api/events/capped');
+      const refused = await fetch(`${server.base}/api/events/capped`);
+      assert.equal(refused.status, 429);
+      await refused.arrayBuffer();
+      a.close();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const c = await new Browser(server.base).subscribe('/api/events/capped');
+      b.close();
+      c.close();
+    } finally {
+      await server.stop();
+    }
+  });
+});

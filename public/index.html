@@ -12,18 +12,7 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/assets/icons/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/assets/icons/icon-192.png" />
-    <script>
-      // Runs before first paint so the right page and theme show without a flash.
-      document.documentElement.dataset.page =
-        location.pathname === '/profile' ? 'profile' : 'timer';
-      try {
-        var saved = JSON.parse(localStorage.getItem('study_timer_settings') || 'null') || {};
-        var root = document.documentElement;
-        if (saved.theme === 'light' || saved.theme === 'dark') root.dataset.theme = saved.theme;
-        if (/^[a-z]+$/.test(saved.palette || '')) root.dataset.palette = saved.palette;
-        if (/^[a-z]+$/.test(saved.clock || '')) root.dataset.clock = saved.clock;
-      } catch (e) {}
-    </script>
+    <script src="/assets/boot.js"></script>
     <link rel="stylesheet" href="/assets/styles.css" />
     <script type="module" src="/assets/js/client/main.js"></script>
   </head>
@@ -43,6 +32,16 @@
               <path d="M4 20v-9M10 20V4M16 20v-6M22 20H2" />
             </svg>
           </button>
+          <a
+            id="leaveBtn"
+            class="icon-btn hidden"
+            href="/"
+            aria-label="Leave this room"
+            title="Leave this room"
+            ><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17M3 21h18" />
+              <circle cx="15" cy="12" r="1" /></svg
+          ></a>
         </div>
         <div class="bar-mid">
           <span
@@ -196,20 +195,22 @@
         <aside id="roomPanel" class="panel panel-right hidden" aria-label="Room">
           <div class="panel-head">
             <h2 id="roomTitle" class="panel-title">Room</h2>
-            <div id="boardScope" class="mini-seg hidden" role="group" aria-label="Leaderboard">
-              <button type="button" data-scope="room" aria-pressed="true">Room</button>
-              <button type="button" data-scope="friends" aria-pressed="false">Friends</button>
+            <div id="boardTools" class="head-tools hidden">
+              <div id="boardScope" class="mini-seg hidden" role="group" aria-label="Leaderboard">
+                <button type="button" data-scope="room" aria-pressed="true">Room</button>
+                <button type="button" data-scope="friends" aria-pressed="false">Friends</button>
+              </div>
+              <select id="leaderboardPeriod" class="range-select" aria-label="Time range">
+                <option value="day">Today</option>
+                <option value="week">Week</option>
+                <option value="all">All time</option>
+              </select>
             </div>
           </div>
           <div id="boardRoom" class="fill hidden">
             <section id="presenceSection" class="presence-wrap hidden" aria-label="Here now">
               <ul id="presenceList" class="presence"></ul>
             </section>
-            <div id="leaderboardTabs" class="seg" role="group" aria-label="Time range">
-              <button type="button" data-period="day" aria-pressed="true">Today</button>
-              <button type="button" data-period="week" aria-pressed="false">Week</button>
-              <button type="button" data-period="all" aria-pressed="false">All time</button>
-            </div>
             <ol id="leaderboardList" class="ranking"></ol>
             <p id="leaderboardEmpty" class="msg hidden">Nobody has studied here yet.</p>
             <p id="leaderboardHint" class="msg hidden">

@@ -6,6 +6,12 @@ export default tseslint.config(
   { ignores: ['dist/', 'node_modules/', 'data/'] },
   js.configs.recommended,
   {
+    files: ['public/assets/boot.js'],
+    languageOptions: {
+      globals: { document: 'readonly', location: 'readonly', localStorage: 'readonly' },
+    },
+  },
+  {
     files: ['public/sw.js'],
     languageOptions: {
       globals: {

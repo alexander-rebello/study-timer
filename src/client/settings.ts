@@ -16,8 +16,7 @@ export function setNotifyEnabled(store: KeyValueStore, enabled: boolean): void {
 }
 
 export const CLOCK_LABELS: Readonly<Record<ClockStyle, string>> = {
-  led: 'Digital LED',
-  flat: 'Digital flat',
+  led: 'Digital',
   analog: 'Analog',
 };
 
