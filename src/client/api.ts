@@ -1,12 +1,68 @@
+import type {
+  Granularity,
+  HistoryResponse,
+  LeaderboardPeriod,
+  LeaderboardResponse,
+  MeResponse,
+  UserInfo,
+} from '../shared/api.ts';
 import type { RoomAction, RoomSnapshot } from '../shared/room.ts';
 
-export async function sendAction(slug: string, action: RoomAction): Promise<void> {
-  const res = await fetch(`/api/room/${encodeURIComponent(slug)}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(action),
+/** A room slug for a shared room, or null for the visitor's personal room. */
+export type RoomTarget = string | null;
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method,
+    ...(body === undefined
+      ? {}
+      : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   });
-  if (!res.ok) throw new Error((await res.text()) || `Request failed (${res.status})`);
+  const payload = (await res.json().catch(() => null)) as { error?: string } | null;
+  if (!res.ok) throw new Error(payload?.error ?? `Request failed (${String(res.status)})`);
+  return payload as T;
+}
+
+export const timeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+export async function sendAction(target: RoomTarget, action: RoomAction): Promise<void> {
+  const path = target === null ? '/api/private/room' : `/api/room/${encodeURIComponent(target)}`;
+  await request('POST', path, action);
+}
+
+export const getMe = (): Promise<MeResponse> => request('GET', '/api/me');
+
+export async function requestLoginCode(email: string): Promise<void> {
+  await request('POST', '/api/auth/request', { email });
+}
+
+export async function verifyLoginCode(email: string, code: string): Promise<UserInfo> {
+  return (await request<{ user: UserInfo }>('POST', '/api/auth/verify', { email, code })).user;
+}
+
+export async function logout(): Promise<void> {
+  await request('POST', '/api/auth/logout', {});
+}
+
+export async function changeNickname(nickname: string): Promise<UserInfo> {
+  return (await request<{ user: UserInfo }>('PATCH', '/api/me', { nickname })).user;
+}
+
+export function fetchHistory(granularity: Granularity): Promise<HistoryResponse> {
+  const query = new URLSearchParams({ granularity, tz: timeZone() });
+  return request('GET', `/api/history?${query.toString()}`);
+}
+
+export function fetchLeaderboard(
+  slug: string,
+  period: LeaderboardPeriod,
+): Promise<LeaderboardResponse> {
+  const query = new URLSearchParams({ period, tz: timeZone() });
+  return request('GET', `/api/leaderboard/${encodeURIComponent(slug)}?${query.toString()}`);
+}
+
+export async function newRoomSlug(): Promise<string> {
+  return (await request<{ slug: string }>('GET', '/api/new-room')).slug;
 }
 
 export interface RoomStreamHandlers {
@@ -14,17 +70,43 @@ export interface RoomStreamHandlers {
   onConnectionChange: (connected: boolean) => void;
 }
 
-/** Subscribes to room updates. EventSource reconnects automatically after drops. */
-export function subscribe(slug: string, handlers: RoomStreamHandlers): EventSource {
-  const source = new EventSource(`/api/events/${encodeURIComponent(slug)}`);
-  source.onopen = (): void => {
-    handlers.onConnectionChange(true);
-  };
-  source.onerror = (): void => {
-    handlers.onConnectionChange(false);
-  };
-  source.onmessage = (e: MessageEvent<string>): void => {
-    handlers.onSnapshot(JSON.parse(e.data) as RoomSnapshot);
-  };
-  return source;
+/** Live room updates. EventSource reconnects by itself after network drops. */
+export class RoomStream {
+  readonly #target: RoomTarget;
+  readonly #handlers: RoomStreamHandlers;
+  #source: EventSource | null = null;
+
+  constructor(target: RoomTarget, handlers: RoomStreamHandlers) {
+    this.#target = target;
+    this.#handlers = handlers;
+  }
+
+  connect(): void {
+    this.close();
+    const path =
+      this.#target === null
+        ? '/api/private/events'
+        : `/api/events/${encodeURIComponent(this.#target)}`;
+    const source = new EventSource(path);
+    source.onopen = (): void => {
+      this.#handlers.onConnectionChange(true);
+    };
+    source.onerror = (): void => {
+      this.#handlers.onConnectionChange(false);
+    };
+    source.onmessage = (e: MessageEvent<string>): void => {
+      this.#handlers.onSnapshot(JSON.parse(e.data) as RoomSnapshot);
+    };
+    this.#source = source;
+  }
+
+  /** Reopens the stream so the server re-evaluates who this connection belongs to. */
+  reconnect(): void {
+    this.connect();
+  }
+
+  close(): void {
+    this.#source?.close();
+    this.#source = null;
+  }
 }

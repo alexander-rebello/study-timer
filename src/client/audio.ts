@@ -1,13 +1,22 @@
-const CHIME_FREQUENCIES = [523.25, 659.25, 783.99];
-const CHIME_REPEAT_MS = 2200;
+import { RepeatingAlarm } from './alarm.ts';
 
-/** Repeating chime alarm. Browsers only allow audio after a user gesture, hence `unlock()`. */
+const CHIME_FREQUENCIES = [523.25, 659.25, 783.99];
+
+/** Chime alarm. Browsers only allow audio after a user gesture, hence `unlock()`. */
 export class Alarm {
   #ctx: AudioContext | null = null;
-  #interval: number | null = null;
+  readonly #repeating = new RepeatingAlarm(() => {
+    this.#chime();
+  });
+  #enabled = true;
 
   get unlocked(): boolean {
     return this.#ctx?.state === 'running';
+  }
+
+  set enabled(value: boolean) {
+    this.#enabled = value;
+    if (!value) this.stop();
   }
 
   unlock(): void {
@@ -16,17 +25,11 @@ export class Alarm {
   }
 
   start(): void {
-    if (this.#interval !== null) return;
-    this.#chime();
-    this.#interval = window.setInterval(() => {
-      this.#chime();
-    }, CHIME_REPEAT_MS);
+    if (this.#enabled) this.#repeating.start();
   }
 
   stop(): void {
-    if (this.#interval === null) return;
-    window.clearInterval(this.#interval);
-    this.#interval = null;
+    this.#repeating.stop();
   }
 
   #chime(): void {

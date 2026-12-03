@@ -14,7 +14,7 @@
           ><span id="connDot" class="status-dot"></span><span id="connText">Connecting…</span></span
         >
         <button id="copyBtn" class="slug-badge" title="Copy room link">
-          /<span id="slugLabel"></span>
+          <span id="slugLabel"></span>
         </button>
       </div>
 
@@ -30,7 +30,7 @@
       <div id="presetPills" class="pills"></div>
 
       <div id="historySection" class="hidden">
-        <div class="section-label">Recent Custom</div>
+        <div class="section-label">Recent custom</div>
         <div id="historyPills" class="pills"></div>
       </div>
 
@@ -47,10 +47,139 @@
         <button type="submit">Set</button>
       </form>
 
+      <label class="toggle">
+        <input id="soundToggle" type="checkbox" role="switch" checked />
+        <span>Alarm sound</span>
+      </label>
+
+      <nav id="nav" class="toolbar hidden" aria-label="Account and statistics">
+        <button id="historyBtn" type="button">History</button>
+        <button id="leaderboardBtn" type="button">Leaderboard</button>
+        <button id="accountBtn" type="button">Sign in</button>
+      </nav>
+      <p id="trackHint" class="banner hidden"></p>
+
+      <section id="joinSection" class="join hidden" aria-labelledby="joinLabel">
+        <div id="joinLabel" class="section-label">Study with others</div>
+        <p class="banner">Anyone who opens the same link shares one timer.</p>
+        <form id="joinForm" class="custom-form">
+          <input
+            id="joinInput"
+            type="text"
+            placeholder="room-name"
+            maxlength="32"
+            pattern="[a-zA-Z0-9_\-]{1,32}"
+            title="Letters, numbers, - and _"
+            aria-label="Room name"
+            required
+          />
+          <button type="submit">Join</button>
+        </form>
+        <button id="randomRoomBtn" type="button" class="link">Create a random room</button>
+      </section>
+      <p id="personalSection" class="banner hidden">
+        <a href="/">Switch to your personal timer</a>
+      </p>
+
       <div id="audioHint" class="banner hidden">
         Click anywhere on the page to enable alarm audio
       </div>
       <div id="errorBanner" class="banner error hidden" role="alert"></div>
     </main>
+
+    <dialog id="accountDialog" aria-labelledby="accountTitle">
+      <div class="dialog-head">
+        <h2 id="accountTitle">Account</h2>
+        <button type="button" class="close" data-close aria-label="Close">×</button>
+      </div>
+
+      <div id="accountSignedOut">
+        <form id="emailForm" class="stack">
+          <p class="banner">
+            Enter your email and we will send you a sign-in code. No password needed.
+          </p>
+          <input
+            id="emailInput"
+            type="email"
+            autocomplete="email"
+            placeholder="you@example.com"
+            aria-label="Email"
+            required
+          />
+          <button type="submit" class="primary">Send code</button>
+        </form>
+        <form id="codeForm" class="stack hidden">
+          <p id="codeHint" class="banner"></p>
+          <input
+            id="codeInput"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="7"
+            placeholder="123456"
+            aria-label="Sign-in code"
+            required
+          />
+          <button type="submit" class="primary">Sign in</button>
+          <button id="differentEmailBtn" type="button" class="link">Use a different email</button>
+        </form>
+      </div>
+
+      <div id="accountSignedIn" class="hidden">
+        <p class="banner">Signed in as <strong id="accountEmail"></strong></p>
+        <form id="nicknameForm" class="stack">
+          <label class="section-label" for="nicknameInput">Nickname</label>
+          <input id="nicknameInput" type="text" minlength="2" maxlength="24" required />
+          <button type="submit">Save nickname</button>
+        </form>
+        <button id="logoutBtn" type="button" class="link">Sign out</button>
+      </div>
+
+      <p id="accountMsg" class="banner" role="status"></p>
+    </dialog>
+
+    <dialog id="historyDialog" aria-labelledby="historyTitle">
+      <div class="dialog-head">
+        <h2 id="historyTitle">Study history</h2>
+        <button type="button" class="close" data-close aria-label="Close">×</button>
+      </div>
+      <div id="historySignedOut" class="stack">
+        <p class="banner">Sign in to keep track of how much you study.</p>
+        <button id="historySignInBtn" type="button" class="primary">Sign in</button>
+      </div>
+      <div id="historyContent" class="hidden">
+        <div id="historyTabs" class="tabs" role="group" aria-label="Time range">
+          <button type="button" data-granularity="day" aria-pressed="true">Daily</button>
+          <button type="button" data-granularity="week" aria-pressed="false">Weekly</button>
+          <button type="button" data-granularity="month" aria-pressed="false">Monthly</button>
+          <button type="button" data-granularity="year" aria-pressed="false">Yearly</button>
+        </div>
+        <p id="historySummary" class="banner"></p>
+        <div id="historyChart"></div>
+        <div id="historyTable" class="hidden"></div>
+        <button id="historyViewToggle" type="button" class="link">Show table</button>
+        <p id="historyError" class="banner error" role="alert"></p>
+      </div>
+    </dialog>
+
+    <dialog id="leaderboardDialog" aria-labelledby="leaderboardTitle">
+      <div class="dialog-head">
+        <h2 id="leaderboardTitle">Leaderboard <span id="leaderboardRoom" class="muted"></span></h2>
+        <button type="button" class="close" data-close aria-label="Close">×</button>
+      </div>
+      <div id="leaderboardTabs" class="tabs" role="group" aria-label="Time range">
+        <button type="button" data-period="day" aria-pressed="true">Today</button>
+        <button type="button" data-period="week" aria-pressed="false">This week</button>
+        <button type="button" data-period="month" aria-pressed="false">This month</button>
+        <button type="button" data-period="all" aria-pressed="false">All time</button>
+      </div>
+      <ol id="leaderboardList" class="ranking"></ol>
+      <p id="leaderboardEmpty" class="banner hidden">Nobody has studied here in this period yet.</p>
+      <div id="leaderboardHint" class="stack hidden">
+        <p class="banner">Sign in to appear on this leaderboard.</p>
+        <button id="leaderboardSignInBtn" type="button" class="primary">Sign in</button>
+      </div>
+      <p id="leaderboardError" class="banner error" role="alert"></p>
+    </dialog>
   </body>
 </html>

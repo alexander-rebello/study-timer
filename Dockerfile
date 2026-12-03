@@ -7,11 +7,17 @@ COPY src ./src
 COPY public ./public
 RUN npm run build
 
+FROM node:24-alpine AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+
 FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production
-# Server runs straight from TypeScript sources via Node's built-in type stripping; no runtime deps.
+# The server runs straight from TypeScript sources via Node's built-in type stripping.
 COPY package.json ./
+COPY --from=deps /app/node_modules ./node_modules
 COPY src/server ./src/server
 COPY src/shared ./src/shared
 COPY --from=build /app/dist ./dist

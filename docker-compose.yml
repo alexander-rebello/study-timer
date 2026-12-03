@@ -10,3 +10,8 @@ services:
       - ./data:/app/data
     environment:
       - PORT=3000
+      # The port is only published on localhost, so every request arrives via the reverse proxy.
+      - TRUST_PROXY=1
+      # Without SMTP_URL, accounts, history and leaderboards are disabled in production.
+      - SMTP_URL=${SMTP_URL:-}
+      - MAIL_FROM=${MAIL_FROM:-Study Timer <no-reply@example.com>}

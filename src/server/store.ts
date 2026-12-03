@@ -1,4 +1,4 @@
-import { DatabaseSync, type StatementSync } from 'node:sqlite';
+import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import type { RoomStatus } from '../shared/room.ts';
 import type { Room } from './room.ts';
 
@@ -27,28 +27,15 @@ function toRoom(row: Record<string, unknown>): Room {
   };
 }
 
-/** SQLite persistence for rooms. Pass ':memory:' for an ephemeral store. */
+/** SQLite persistence for rooms, keyed by room key (a public slug or a private room key). */
 export class RoomStore {
-  readonly #db: DatabaseSync;
   readonly #select: StatementSync;
   readonly #upsert: StatementSync;
   readonly #prune: StatementSync;
 
-  constructor(file: string) {
-    this.#db = new DatabaseSync(file);
-    this.#db.exec(`
-      PRAGMA journal_mode = WAL;
-      CREATE TABLE IF NOT EXISTS rooms (
-        slug TEXT PRIMARY KEY,
-        status TEXT NOT NULL,
-        duration_ms INTEGER NOT NULL,
-        end_timestamp INTEGER,
-        remaining_ms INTEGER NOT NULL,
-        updated_at INTEGER NOT NULL
-      );
-    `);
-    this.#select = this.#db.prepare('SELECT * FROM rooms WHERE slug = ?');
-    this.#upsert = this.#db.prepare(`
+  constructor(db: DatabaseSync) {
+    this.#select = db.prepare('SELECT * FROM rooms WHERE slug = ?');
+    this.#upsert = db.prepare(`
       INSERT INTO rooms (slug, status, duration_ms, end_timestamp, remaining_ms, updated_at)
       VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT(slug) DO UPDATE SET
@@ -58,7 +45,7 @@ export class RoomStore {
         remaining_ms = excluded.remaining_ms,
         updated_at = excluded.updated_at
     `);
-    this.#prune = this.#db.prepare('DELETE FROM rooms WHERE updated_at < ?');
+    this.#prune = db.prepare('DELETE FROM rooms WHERE updated_at < ?');
   }
 
   load(slug: string): Room | undefined {
@@ -79,9 +66,5 @@ export class RoomStore {
 
   pruneOlderThan(timestamp: number): void {
     this.#prune.run(timestamp);
-  }
-
-  close(): void {
-    this.#db.close();
   }
 }
