@@ -1017,27 +1017,12 @@ option {
   padding: 0 12px;
 }
 @media (min-width: 760px) {
-  /* Two balanced columns, centred on both axes: account and sign-out left, preferences right. */
+  /* One column, centred on both axes. */
   .profile {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto auto;
+    max-width: 480px;
     align-content: center;
-    align-items: start;
-    gap: 20px 32px;
-    padding: 0 24px 24px;
-  }
-  .profile > .card:nth-child(1) {
-    grid-column: 1;
-    grid-row: 1;
-  }
-  .profile > .card:nth-child(2) {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    align-self: center;
-  }
-  .profile > .card:nth-child(3) {
-    grid-column: 1;
-    grid-row: 2;
+    gap: 12px;
+    padding: 0 16px 16px;
   }
   .card {
     padding: 16px;
