@@ -1,3 +1,4 @@
+import { isReservedSlug } from '../../shared/room.ts';
 import { HttpError, readJson, sendJson, sendText } from '../http.ts';
 import { parseAction } from '../room.ts';
 import { targetFor, type RoomTarget } from '../rooms.ts';
@@ -8,7 +9,12 @@ import type { RouteDeps } from './deps.ts';
 const SLUG = '([a-zA-Z0-9_-]{1,32})';
 
 export function roomRoutes(d: RouteDeps): Route[] {
-  const sendShell = ({ res }: Ctx): Promise<void> => {
+  /** `/profile` is the account page; every other reserved word is not a room and not a page. */
+  const sendShell = ({ res, params }: Ctx): Promise<void> => {
+    const name = params[0];
+    if (name !== undefined && name !== 'profile' && isReservedSlug(name)) {
+      throw new HttpError(404, 'Not found');
+    }
     res.writeHead(200, { 'Content-Type': d.index.contentType, 'Cache-Control': 'no-cache' });
     res.end(d.index.body);
     return Promise.resolve();
@@ -17,6 +23,11 @@ export function roomRoutes(d: RouteDeps): Route[] {
   const openEvents = ({ req, res, now }: Ctx, target: RoomTarget): Promise<void> => {
     d.rooms.open(res, target, d.sessions.user(req), now);
     return Promise.resolve();
+  };
+
+  const roomTarget = (name: string | undefined): RoomTarget => {
+    if (isReservedSlug(name ?? '')) throw new HttpError(400, 'That name is reserved');
+    return targetFor(name ?? '');
   };
 
   const applyRoomAction = async ({ req, res, now }: Ctx, target: RoomTarget): Promise<void> => {
@@ -37,10 +48,10 @@ export function roomRoutes(d: RouteDeps): Route[] {
       return Promise.resolve();
     }),
     route('GET', new RegExp(`^/api/events/${SLUG}$`), (ctx) =>
-      openEvents(ctx, targetFor(ctx.params[0] ?? '')),
+      openEvents(ctx, roomTarget(ctx.params[0])),
     ),
     route('POST', new RegExp(`^/api/room/${SLUG}$`), (ctx) =>
-      applyRoomAction(ctx, targetFor(ctx.params[0] ?? '')),
+      applyRoomAction(ctx, roomTarget(ctx.params[0])),
     ),
     route('GET', /^\/api\/private\/events$/, (ctx) =>
       openEvents(ctx, targetFor(d.sessions.privateRoomKey(ctx.req, ctx.res))),

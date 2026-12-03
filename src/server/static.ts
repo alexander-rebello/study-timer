@@ -1,9 +1,11 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
 export interface StaticFile {
   body: Buffer;
   contentType: string;
+  etag: string;
 }
 
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
@@ -20,9 +22,11 @@ const CONTENT_TYPES: Readonly<Record<string, string>> = {
 const ROOT_FILES: readonly string[] = ['sw.js', 'manifest.webmanifest'];
 
 function read(file: string): StaticFile {
+  const body = fs.readFileSync(file);
   return {
-    body: fs.readFileSync(file),
+    body,
     contentType: CONTENT_TYPES[path.extname(file)] ?? 'application/octet-stream',
+    etag: `"${crypto.createHash('sha1').update(body).digest('base64url').slice(0, 20)}"`,
   };
 }
 

@@ -27,6 +27,29 @@ describe('pages and assets', () => {
     }
   });
 
+  it('serves the profile page but never treats reserved words as rooms', async () => {
+    assert.equal((await http.fetch('/profile')).status, 200);
+    for (const name of ['settings', 'Admin', 'api']) {
+      assert.equal((await http.fetch(`/${name}`)).status, 404, name);
+    }
+    const post = await http.fetch('/api/room/settings', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'start' }),
+    });
+    assert.equal(post.status, 400);
+    assert.equal((await http.fetch('/api/events/profile')).status, 400);
+  });
+
+  it('revalidates assets with an ETag instead of caching them blindly', async () => {
+    const first = await http.fetch('/assets/styles.css');
+    const etag = first.headers.get('etag');
+    assert.ok(etag);
+    assert.equal(first.headers.get('cache-control'), 'no-cache');
+    const again = await http.fetch('/assets/styles.css', { headers: { 'if-none-match': etag } });
+    assert.equal(again.status, 304);
+  });
+
   it('serves assets with the right content type', async () => {
     const res = await http.fetch('/assets/styles.css');
     assert.equal(res.status, 200);

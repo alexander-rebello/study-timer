@@ -31,6 +31,49 @@ export type RoomAction =
 
 export const SLUG_PATTERN = /^[a-zA-Z0-9_-]{1,32}$/;
 
+/** Paths the app itself uses or may use later; they can never be room names. */
+export const RESERVED_SLUGS: readonly string[] = [
+  'about',
+  'account',
+  'admin',
+  'api',
+  'app',
+  'assets',
+  'dashboard',
+  'help',
+  'history',
+  'home',
+  'index',
+  'leaderboard',
+  'login',
+  'logout',
+  'me',
+  'new',
+  'personal',
+  'privacy',
+  'profile',
+  'register',
+  'room',
+  'rooms',
+  'settings',
+  'signin',
+  'signup',
+  'stats',
+  'static',
+  'support',
+  'terms',
+  'timer',
+];
+
+export function isReservedSlug(slug: string): boolean {
+  return RESERVED_SLUGS.includes(slug.toLowerCase());
+}
+
+/** A name someone may use for a shared room. */
+export function isRoomName(slug: string): boolean {
+  return SLUG_PATTERN.test(slug) && !isReservedSlug(slug);
+}
+
 export const MIN_DURATION_MS = 5 * 1000;
 export const MAX_DURATION_MS = 24 * 60 * 60 * 1000;
 export const DEFAULT_DURATION_MS = 60 * 60 * 1000;

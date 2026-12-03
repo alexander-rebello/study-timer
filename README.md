@@ -6,17 +6,19 @@ The root URL (`/`) is your **personal timer**: private to you, and shared across
 
 ## Features
 
-- **Personal and group timers**: `/` is private, any other path is a shared room (`[a-zA-Z0-9_-]{1,32}`).
+- **Personal and group timers**: `/` is private, any other path is a shared room (`[a-zA-Z0-9_-]{1,32}`). Words the app uses itself (`profile`, `settings`, `api`, `admin` and others) cannot be room names.
 - **Real-time sync** over Server-Sent Events, with server clock-offset correction so all clients show the same time.
 - **Start, pause, resume, reset**, presets (30/45/60/90 min) and custom durations (1 min to 24 h). Recent custom durations are remembered per browser and can be removed individually.
-- **Pomodoro mode**: automatic focus and break cycles (25/5, 50/10 or custom), driven by the server so everyone in a room moves through the phases together. Break time is never counted as studying.
+- **Pomodoro mode**: a switch next to the timer settings; automatic focus and break cycles (25/5, 50/10 or custom), driven by the server so everyone in a room moves through the phases together. Break time is never counted as studying.
 - **Who is here**: shared rooms show who is connected and who is studying right now.
-- **Alarm**: Web Audio chime that plays for at most 15 seconds, with an on/off toggle, plus a browser notification when the tab is in the background.
+- **Alarm**: Web Audio chime that plays for at most 15 seconds, plus an opt-in browser notification when the tab is in the background. Both are switches on the profile page.
+- **One screen, no scrolling or popups**: the timer and its settings share one page. On wide screens your stats sit on the left and the room on the right (both hideable) with the timer exactly centred; on phones they open as full-page panels. A phone held sideways shows only a large LED clock.
+- **Light and dark themes**, following the system or chosen on the profile page.
 - **Passwordless accounts**: enter an email, receive a 6-digit code, done. No password. Choose and change a nickname, or delete your account and all its data.
-- **Study history**: time studied while signed in, shown as daily, weekly, monthly and yearly charts (with a table view), filterable by subject.
+- **Study history**: time studied while signed in, shown as daily, weekly, monthly and yearly charts (with a table view) in the left panel, filterable by subject.
 - **Subjects**: tag what you are studying ("Maths") and see where your time goes.
 - **Daily goal and streaks**: set a goal in minutes, see today's progress and your current streak.
-- **Per-room leaderboard** (today, week, month, all time) for group rooms. Only nicknames are shown, never emails.
+- **Per-room leaderboard** (today, week, all time) for group rooms. Only nicknames are shown, never emails.
 - **Installable app**: a web app manifest, icons and a small service worker let browsers install it like an app.
 - **Persistence** in SQLite. Timer rooms expire after 7 days without changes; study history is kept until you delete your account.
 

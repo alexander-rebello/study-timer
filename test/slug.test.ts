@@ -11,6 +11,13 @@ it('generates valid slugs from the unambiguous alphabet', () => {
   }
 });
 
+it('rejects reserved words in any casing', () => {
+  for (const name of ['profile', 'Settings', 'API', 'admin']) {
+    assert.equal(isValidSlug(name), false, name);
+  }
+  assert.ok(isValidSlug('profile-room'));
+});
+
 it('validates slugs', () => {
   assert.ok(isValidSlug('my-room_1'));
   for (const bad of ['', 'a'.repeat(33), 'a/b', 'a.b', '..', 'room?x']) {

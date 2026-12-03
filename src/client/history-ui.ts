@@ -6,7 +6,7 @@ import { byId, el, initSegmented, show } from './dom.ts';
 import { formatDuration } from './format.ts';
 import type { Session } from './session.ts';
 import type { SubjectsModel } from './subjects.ts';
-import type { Views } from './views.ts';
+import type { Panels } from './panels.ts';
 
 const SUMMARY_LABEL: Record<Granularity, string> = {
   day: '14 days',
@@ -19,14 +19,7 @@ const SUMMARY_LABEL: Record<Granularity, string> = {
 const BREAKDOWN_ROWS = 3;
 
 /** Personal study history with a day/week/month/year overview. */
-export function initHistory(
-  session: Session,
-  subjects: SubjectsModel,
-  views: Views,
-  openAccount: () => void,
-): void {
-  const signedOut = byId('historySignedOut', HTMLDivElement);
-  const content = byId('historyContent', HTMLDivElement);
+export function initHistory(session: Session, subjects: SubjectsModel, panels: Panels): void {
   const tabs = byId('historyTabs', HTMLDivElement);
   const summary = byId('historySummary', HTMLParagraphElement);
   const chart = byId('historyChart', HTMLDivElement);
@@ -35,7 +28,6 @@ export function initHistory(
   const subjectFilter = byId('historySubject', HTMLSelectElement);
   const breakdown = byId('historyBreakdown', HTMLUListElement);
   const error = byId('historyError', HTMLParagraphElement);
-  const signIn = byId('historySignInBtn', HTMLButtonElement);
 
   let granularity: Granularity = 'day';
   let showTable = false;
@@ -101,13 +93,10 @@ export function initHistory(
       });
   }
 
-  const syncAuth = (): void => {
-    const signedInNow = session.user !== null;
-    show(signedOut, !signedInNow);
-    show(content, signedInNow);
-    if (views.current === 'stats' && signedInNow) load();
+  const refresh = (): void => {
+    if (panels.isOpen('left') && session.user !== null) load();
   };
-  session.onChange(syncAuth);
+  session.onChange(refresh);
 
   initSegmented(tabs, 'granularity', GRANULARITIES, (value) => {
     granularity = value;
@@ -119,9 +108,8 @@ export function initHistory(
     renderView();
   });
   window.addEventListener('resize', () => {
-    if (views.current === 'stats') renderView();
+    if (panels.isOpen('left')) renderView();
   });
 
-  signIn.addEventListener('click', openAccount);
-  views.onEnter('stats', syncAuth);
+  panels.onOpen('left', refresh);
 }

@@ -8,26 +8,18 @@ import { byId, el, initSegmented, show } from './dom.ts';
 import { formatDuration } from './format.ts';
 import { visibleEntries } from './ranking.ts';
 import type { Session } from './session.ts';
-import type { Views } from './views.ts';
+import type { Panels } from './panels.ts';
 
 const REFRESH_MS = 30_000;
 const FALLBACK_ROW_PX = 44;
-/** Space the tabs, notes and padding take around the list. */
-const CHROME_PX = 150;
 
-/** Ranking of studied time within one shared room, refreshed while its tab is open. */
-export function initLeaderboard(
-  slug: string,
-  session: Session,
-  views: Views,
-  openAccount: () => void,
-): void {
+/** Ranking of studied time within one shared room, refreshed while its panel is open. */
+export function initLeaderboard(slug: string, session: Session, panels: Panels): void {
   const tabs = byId('leaderboardTabs', HTMLDivElement);
   const list = byId('leaderboardList', HTMLOListElement);
   const empty = byId('leaderboardEmpty', HTMLParagraphElement);
-  const hint = byId('leaderboardHint', HTMLDivElement);
+  const hint = byId('leaderboardHint', HTMLParagraphElement);
   const error = byId('leaderboardError', HTMLParagraphElement);
-  const signIn = byId('leaderboardSignInBtn', HTMLButtonElement);
 
   let period: LeaderboardPeriod = 'day';
   let timer: number | null = null;
@@ -38,9 +30,7 @@ export function initLeaderboard(
   const rowLimit = (): number => {
     const rowPx =
       Number.parseFloat(getComputedStyle(list).getPropertyValue('--row')) || FALLBACK_ROW_PX;
-    const stage = list.closest('.stage');
-    const available = (stage?.clientHeight ?? window.innerHeight) - CHROME_PX;
-    return Math.max(3, Math.floor(available / rowPx));
+    return Math.max(1, Math.floor(list.clientHeight / rowPx));
   };
 
   const draw = (): void => {
@@ -77,24 +67,23 @@ export function initLeaderboard(
   };
   session.onChange(() => {
     syncHint();
-    if (views.current === 'board') load();
+    if (panels.isOpen('right')) load();
   });
 
   initSegmented(tabs, 'period', LEADERBOARD_PERIODS, (value) => {
     period = value;
     load();
   });
-  signIn.addEventListener('click', openAccount);
   window.addEventListener('resize', () => {
-    if (views.current === 'board') draw();
+    if (panels.isOpen('right')) draw();
   });
 
-  views.onEnter('board', () => {
+  panels.onOpen('right', () => {
     syncHint();
     load();
     timer = window.setInterval(load, REFRESH_MS);
   });
-  views.onLeave('board', () => {
+  panels.onClose('right', () => {
     if (timer !== null) window.clearInterval(timer);
     timer = null;
   });

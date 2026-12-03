@@ -11,6 +11,7 @@ const ELEMENT_CLASS: Readonly<Record<string, string>> = {
   form: 'HTMLFormElement',
   span: 'HTMLSpanElement',
   a: 'HTMLAnchorElement',
+  h2: 'HTMLHeadingElement',
   ol: 'HTMLOListElement',
   ul: 'HTMLUListElement',
   select: 'HTMLSelectElement',

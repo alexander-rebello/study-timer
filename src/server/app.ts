@@ -49,8 +49,21 @@ export interface App {
   close: () => Promise<void>;
 }
 
-function sendFile(res: ServerResponse, file: StaticFile, cacheControl: string): void {
-  res.writeHead(200, { 'Content-Type': file.contentType, 'Cache-Control': cacheControl });
+/**
+ * Files are always revalidated: the client is a graph of ES modules, and a long max-age would let
+ * browsers mix old and new modules for minutes after a deploy. The ETag keeps revalidation cheap.
+ */
+function sendFile(req: IncomingMessage, res: ServerResponse, file: StaticFile): void {
+  if (req.headers['if-none-match'] === file.etag) {
+    res.writeHead(304, { ETag: file.etag, 'Cache-Control': 'no-cache' });
+    res.end();
+    return;
+  }
+  res.writeHead(200, {
+    'Content-Type': file.contentType,
+    'Cache-Control': 'no-cache',
+    ETag: file.etag,
+  });
   res.end(file.body);
 }
 
@@ -109,13 +122,13 @@ export function createApp(options: AppOptions): App {
     if (method === 'GET') {
       const asset = assets.get(pathname);
       if (asset) {
-        sendFile(res, asset, 'public, max-age=300');
+        sendFile(req, res, asset);
         return;
       }
       // The service worker and manifest must always be revalidated so updates reach installed apps.
       const rootFile = rootFiles.get(pathname);
       if (rootFile) {
-        sendFile(res, rootFile, 'no-cache');
+        sendFile(req, res, rootFile);
         return;
       }
     }

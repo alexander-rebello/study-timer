@@ -1,4 +1,4 @@
-import { byId, el, show } from './dom.ts';
+import { byId, show } from './dom.ts';
 import type { Session } from './session.ts';
 import type { SubjectsModel } from './subjects.ts';
 
@@ -8,7 +8,7 @@ export function initSubjectSelect(
   model: SubjectsModel,
   onError: (message: string) => void,
 ): void {
-  const row = byId('subjectRow', HTMLDivElement);
+  const row = byId('subjectRow', HTMLElement);
   const select = byId('subjectSelect', HTMLSelectElement);
 
   const render = (): void => {
@@ -32,23 +32,14 @@ export function initSubjectSelect(
   });
 }
 
-/** Renders the removable subject chips on the account screen. */
-export function renderSubjectList(
-  list: HTMLElement,
-  model: SubjectsModel,
-  onRemove: (id: number) => void,
-): void {
-  list.replaceChildren(
-    ...model.subjects.map((subject) => {
-      const item = el('li', 'chip chip-group');
-      const remove = el('button', 'chip-x', '×');
-      remove.type = 'button';
-      remove.setAttribute('aria-label', `Delete subject ${subject.name}`);
-      remove.addEventListener('click', () => {
-        onRemove(subject.id);
-      });
-      item.append(el('span', 'chip-name', subject.name), remove);
-      return item;
-    }),
+/** Lists the subjects in a select, keeping the current choice when it still exists. */
+export function renderSubjectOptions(select: HTMLSelectElement, model: SubjectsModel): void {
+  const previous = select.value;
+  select.replaceChildren(
+    ...(model.subjects.length === 0
+      ? [new Option('No subjects yet', '')]
+      : model.subjects.map((s) => new Option(s.name, String(s.id)))),
   );
+  select.disabled = model.subjects.length === 0;
+  if ([...select.options].some((o) => o.value === previous)) select.value = previous;
 }

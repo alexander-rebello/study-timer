@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { SLUG_PATTERN } from '../shared/room.ts';
+import { isRoomName } from '../shared/room.ts';
 
 // Excludes look-alike characters (0/O, 1/l/I) so slugs survive being read aloud or retyped.
 const ALPHABET = '23456789abcdefghjkmnpqrstuvwxyz';
@@ -17,5 +17,5 @@ export function randomSlug(length = 5): string {
 }
 
 export function isValidSlug(slug: string): boolean {
-  return SLUG_PATTERN.test(slug);
+  return isRoomName(slug);
 }
