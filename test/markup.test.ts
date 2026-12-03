@@ -10,7 +10,7 @@ const ELEMENT_CLASS: Readonly<Record<string, string>> = {
   input: 'HTMLInputElement',
   form: 'HTMLFormElement',
   span: 'HTMLSpanElement',
-  dialog: 'HTMLDialogElement',
+  a: 'HTMLAnchorElement',
   ol: 'HTMLOListElement',
   ul: 'HTMLUListElement',
   select: 'HTMLSelectElement',

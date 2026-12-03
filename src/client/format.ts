@@ -47,6 +47,22 @@ export function bucketTitle(key: string, granularity: Granularity, locale?: stri
   return granularity === 'week' ? `Week of ${text}` : text;
 }
 
+/** Compact label for table rows, where a full weekday and year would not fit a phone. */
+export function bucketRowLabel(key: string, granularity: Granularity, locale?: string): string {
+  const [y = 1970, m = 1, d = 1] = key.split('-').map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  const options: Record<Granularity, Intl.DateTimeFormatOptions> = {
+    day: { weekday: 'short', day: 'numeric', month: 'short' },
+    week: { day: 'numeric', month: 'short', year: 'numeric' },
+    month: { month: 'long', year: 'numeric' },
+    year: { year: 'numeric' },
+  };
+  const text = new Intl.DateTimeFormat(locale, { ...options[granularity], timeZone: 'UTC' }).format(
+    date,
+  );
+  return granularity === 'week' ? `Week of ${text}` : text;
+}
+
 /** Rounds a maximum up to a tidy axis ceiling in minutes (15m, 30m, 1h, 2h, ...). */
 export function niceCeilingMs(maxMs: number): number {
   const steps = [

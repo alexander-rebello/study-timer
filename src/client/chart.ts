@@ -1,6 +1,12 @@
 import type { Granularity, HistoryResponse } from '../shared/api.ts';
 import { el } from './dom.ts';
-import { bucketLabel, bucketTitle, formatDuration, niceCeilingMs } from './format.ts';
+import {
+  bucketLabel,
+  bucketRowLabel,
+  bucketTitle,
+  formatDuration,
+  niceCeilingMs,
+} from './format.ts';
 
 const GRID_LINES = 3;
 
@@ -28,7 +34,7 @@ export function renderHistoryChart(
   tooltip.setAttribute('role', 'status');
   const columns = el('ol', 'chart-bars');
   columns.style.setProperty('--columns', String(data.buckets.length));
-  const labelEvery = data.granularity === 'day' ? 2 : 1;
+  const labelEvery = { day: 3, week: 2, month: 1, year: 1 }[data.granularity];
 
   data.buckets.forEach((bucket, i) => {
     const title = bucketTitle(bucket.key, data.granularity, locale);
@@ -86,7 +92,7 @@ export function renderHistoryTable(
   for (const bucket of [...data.buckets].reverse()) {
     const row = el('tr');
     row.append(
-      el('td', undefined, bucketTitle(bucket.key, data.granularity, locale)),
+      el('td', undefined, bucketRowLabel(bucket.key, data.granularity, locale)),
       el('td', undefined, formatDuration(bucket.ms)),
     );
     body.append(row);

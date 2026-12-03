@@ -19,11 +19,27 @@ export function show(node: HTMLElement, visible: boolean): void {
   node.classList.toggle('hidden', !visible);
 }
 
-/** Wires a modal dialog: close buttons and clicks on the backdrop dismiss it. */
-export function initDialog(dialog: HTMLDialogElement): void {
-  dialog.addEventListener('click', (e) => {
-    if (e.target === dialog || (e.target instanceof Element && e.target.closest('[data-close]'))) {
-      dialog.close();
-    }
+/** Segmented control: marks the pressed button and reports which value was chosen. */
+export function initSegmented<T extends string>(
+  group: HTMLElement,
+  attribute: string,
+  values: readonly T[],
+  onChange: (value: T) => void,
+): void {
+  group.addEventListener('click', (e) => {
+    const button =
+      e.target instanceof Element
+        ? e.target.closest<HTMLButtonElement>(`[data-${attribute}]`)
+        : null;
+    const value = values.find((v) => v === button?.dataset[toCamel(attribute)]);
+    if (value === undefined) return;
+    group.querySelectorAll<HTMLButtonElement>(`[data-${attribute}]`).forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset[toCamel(attribute)] === value));
+    });
+    onChange(value);
   });
+}
+
+function toCamel(attribute: string): string {
+  return attribute.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 }

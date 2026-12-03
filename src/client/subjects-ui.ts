@@ -2,7 +2,7 @@ import { byId, el, show } from './dom.ts';
 import type { Session } from './session.ts';
 import type { SubjectsModel } from './subjects.ts';
 
-/** The "Studying: [subject]" selector on the main page. */
+/** The "Studying" subject selector on the timer settings screen. */
 export function initSubjectSelect(
   session: Session,
   model: SubjectsModel,
@@ -32,7 +32,7 @@ export function initSubjectSelect(
   });
 }
 
-/** Renders the removable subject list used in the account dialog. */
+/** Renders the removable subject chips on the account screen. */
 export function renderSubjectList(
   list: HTMLElement,
   model: SubjectsModel,
@@ -40,14 +40,14 @@ export function renderSubjectList(
 ): void {
   list.replaceChildren(
     ...model.subjects.map((subject) => {
-      const item = el('li', 'subject-item');
-      const remove = el('button', 'pill-remove', '×');
+      const item = el('li', 'chip chip-group');
+      const remove = el('button', 'chip-x', '×');
       remove.type = 'button';
       remove.setAttribute('aria-label', `Delete subject ${subject.name}`);
       remove.addEventListener('click', () => {
         onRemove(subject.id);
       });
-      item.append(el('span', undefined, subject.name), remove);
+      item.append(el('span', 'chip-name', subject.name), remove);
       return item;
     }),
   );

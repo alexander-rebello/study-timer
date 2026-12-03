@@ -1,16 +1,17 @@
 import { deleteAccount, logout, requestLoginCode, updateProfile, verifyLoginCode } from './api.ts';
-import { byId, initDialog, show } from './dom.ts';
+import { byId, initSegmented, show } from './dom.ts';
+import type { Notice } from './notice.ts';
 import type { Session } from './session.ts';
 import type { SubjectsModel } from './subjects.ts';
 import { renderSubjectList } from './subjects-ui.ts';
 
-/** Sign-in dialog (email, then code) and the signed-in profile (nickname, sign out). */
+/** Sign-in (email, then code) and the signed-in profile: nickname, goal, subjects, deletion. */
 export function initAccount(
   session: Session,
   subjects: SubjectsModel,
+  notice: Notice,
   onAuthChange: () => void,
-): { open: () => void } {
-  const dialog = byId('accountDialog', HTMLDialogElement);
+): void {
   const signedOut = byId('accountSignedOut', HTMLDivElement);
   const signedIn = byId('accountSignedIn', HTMLDivElement);
   const emailForm = byId('emailForm', HTMLFormElement);
@@ -30,17 +31,25 @@ export function initAccount(
   const subjectInput = byId('subjectInput', HTMLInputElement);
   const deleteForm = byId('deleteForm', HTMLFormElement);
   const deleteEmail = byId('deleteEmailInput', HTMLInputElement);
-  const message = byId('accountMsg', HTMLParagraphElement);
-  initDialog(dialog);
+  const meTabs = byId('meTabs', HTMLDivElement);
+  const panes = document.querySelectorAll<HTMLElement>('[data-me-pane]');
 
   let pendingEmail: string | null = null;
 
   const say = (text: string, isError = false): void => {
-    message.textContent = text;
-    message.classList.toggle('error', isError);
+    if (isError) notice.error(text);
+    else if (text === '') notice.error(null);
+    else notice.info(text);
   };
 
-  /** Runs an async action with the form's controls disabled and errors shown in the dialog. */
+  initSegmented(meTabs, 'me', ['profile', 'subjects', 'delete'] as const, (name) => {
+    panes.forEach((pane) => {
+      show(pane, pane.dataset.mePane === name);
+    });
+    say('');
+  });
+
+  /** Runs an async action with the form's controls disabled and errors shown in the status line. */
   const submit = (form: HTMLFormElement, action: () => Promise<void>): void => {
     const controls = form.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input');
     controls.forEach((c) => (c.disabled = true));
@@ -98,7 +107,6 @@ export function initAccount(
       emailInput.value = '';
       session.set(user);
       onAuthChange();
-      dialog.close();
     });
   });
 
@@ -147,7 +155,6 @@ export function initAccount(
       session.set(null);
       subjects.clear();
       onAuthChange();
-      dialog.close();
     });
   });
 
@@ -156,15 +163,6 @@ export function initAccount(
       session.set(null);
       subjects.clear();
       onAuthChange();
-      dialog.close();
     });
   });
-
-  return {
-    open: (): void => {
-      say('');
-      render();
-      dialog.showModal();
-    },
-  };
 }

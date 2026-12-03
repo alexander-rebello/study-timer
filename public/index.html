@@ -2,9 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
+    />
     <title>Study Timer</title>
-    <meta name="theme-color" content="#0f1115" />
+    <meta name="theme-color" content="#0a0908" />
+    <meta name="color-scheme" content="dark" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/assets/icons/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/assets/icons/icon-192.png" />
@@ -12,278 +16,290 @@
     <script type="module" src="/assets/js/client/main.js"></script>
   </head>
   <body>
-    <main class="container">
-      <div class="top-bar">
-        <span
-          ><span id="connDot" class="status-dot"></span><span id="connText">Connecting…</span></span
+    <div class="app">
+      <header class="bar">
+        <span class="conn"
+          ><span id="connDot" class="dot"></span><span id="connText">Connecting…</span></span
         >
-        <button id="copyBtn" class="slug-badge" title="Copy room link">
+        <button id="copyBtn" type="button" class="room" title="Copy room link">
           <span id="slugLabel"></span>
         </button>
-      </div>
+        <a id="personalLink" class="room-link hidden" href="/">Personal timer</a>
+        <span id="wallClock" class="wall" aria-hidden="true"></span>
+      </header>
 
-      <div id="phaseLabel" class="section-label hidden"></div>
-      <div id="finishedLabel" class="section-label hidden">Session complete</div>
-      <div id="display" class="timer-display" role="timer" aria-live="off">--:--</div>
+      <main class="stage">
+        <section class="view view-timer" data-view="timer" aria-label="Timer">
+          <div class="timer-main">
+            <div id="phaseLabel" class="phase"></div>
+            <div id="display" class="clock" role="timer" aria-live="off" aria-label="--:--"></div>
+            <div class="controls">
+              <button id="primaryBtn" type="button" class="btn primary">Start</button>
+              <button id="resetBtn" type="button" class="btn">Reset</button>
+            </div>
+          </div>
+          <div class="timer-foot">
+            <section id="goalPanel" class="goal hidden" aria-label="Daily goal">
+              <div class="goal-head">
+                <span id="goalLabel"></span>
+                <span id="streakLabel" class="muted"></span>
+              </div>
+              <div class="goal-bar" aria-hidden="true"><span id="goalFill"></span></div>
+            </section>
+            <section id="presenceSection" class="presence-wrap hidden" aria-label="Here now">
+              <ul id="presenceList" class="presence"></ul>
+            </section>
+            <button id="trackHint" type="button" class="link hidden"></button>
+          </div>
+        </section>
 
-      <div class="controls">
-        <button id="primaryBtn" class="primary">Start</button>
-        <button id="resetBtn">Reset</button>
-      </div>
+        <section class="view hidden" data-view="set" aria-label="Timer settings">
+          <div class="group">
+            <div class="label">Countdown</div>
+            <div class="row">
+              <div id="presetPills" class="chips"></div>
+              <form id="customForm" class="inline">
+                <input
+                  id="customInput"
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  step="1"
+                  placeholder="min"
+                  aria-label="Custom minutes"
+                  required
+                />
+                <button type="submit" class="btn">Set</button>
+              </form>
+            </div>
+          </div>
 
-      <div class="section-label">Presets</div>
-      <div id="presetPills" class="pills"></div>
+          <div class="group">
+            <div class="label">Pomodoro <span class="muted">focus / break</span></div>
+            <div class="row">
+              <div id="pomodoroPills" class="chips"></div>
+              <form id="pomodoroForm" class="inline">
+                <input
+                  id="focusInput"
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  max="180"
+                  step="1"
+                  placeholder="focus"
+                  aria-label="Focus minutes"
+                  required
+                />
+                <input
+                  id="breakInput"
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  max="60"
+                  step="1"
+                  placeholder="break"
+                  aria-label="Break minutes"
+                  required
+                />
+                <button type="submit" class="btn">Set</button>
+              </form>
+            </div>
+          </div>
 
-      <div id="historySection" class="hidden">
-        <div class="section-label">Recent custom</div>
-        <div id="historyPills" class="pills"></div>
-      </div>
+          <div class="group switches">
+            <label class="switch">
+              <input id="soundToggle" type="checkbox" role="switch" checked />
+              <span>Alarm sound</span>
+            </label>
+            <label class="switch">
+              <input id="notifyToggle" type="checkbox" role="switch" />
+              <span>Notifications</span>
+            </label>
+          </div>
 
-      <form id="customForm" class="custom-form">
-        <input
-          id="customInput"
-          type="number"
-          min="1"
-          step="1"
-          placeholder="Mins"
-          aria-label="Custom minutes"
-          required
-        />
-        <button type="submit">Set</button>
-      </form>
+          <div id="subjectRow" class="group hidden">
+            <label class="label" for="subjectSelect">Studying</label>
+            <select id="subjectSelect" aria-label="Subject you are studying"></select>
+          </div>
 
-      <div class="section-label">Pomodoro</div>
-      <div id="pomodoroPills" class="pills"></div>
-      <form id="pomodoroForm" class="custom-form">
-        <input
-          id="focusInput"
-          type="number"
-          min="1"
-          max="180"
-          step="1"
-          placeholder="Focus"
-          aria-label="Focus minutes"
-          required
-        />
-        <input
-          id="breakInput"
-          type="number"
-          min="1"
-          max="60"
-          step="1"
-          placeholder="Break"
-          aria-label="Break minutes"
-          required
-        />
-        <button type="submit">Set</button>
-      </form>
+          <button id="installBtn" type="button" class="link hidden">Install app</button>
+        </section>
 
-      <label class="toggle">
-        <input id="soundToggle" type="checkbox" role="switch" checked />
-        <span>Alarm sound</span>
-      </label>
+        <section class="view hidden" data-view="stats" aria-label="Study history">
+          <div id="historySignedOut" class="empty">
+            <p>Sign in to keep track of how much you study.</p>
+            <button id="historySignInBtn" type="button" class="btn primary">Sign in</button>
+          </div>
+          <div id="historyContent" class="fill hidden">
+            <div id="historyTabs" class="seg" role="group" aria-label="Time range">
+              <button type="button" data-granularity="day" aria-pressed="true">Day</button>
+              <button type="button" data-granularity="week" aria-pressed="false">Week</button>
+              <button type="button" data-granularity="month" aria-pressed="false">Month</button>
+              <button type="button" data-granularity="year" aria-pressed="false">Year</button>
+            </div>
+            <div class="summary-row">
+              <p id="historySummary" class="summary"></p>
+              <select id="historySubject" aria-label="Subject filter"></select>
+              <button id="historyViewToggle" type="button" class="link">Table</button>
+            </div>
+            <div id="historyChart" class="chart-wrap"></div>
+            <div id="historyTable" class="table-wrap hidden"></div>
+            <ul id="historyBreakdown" class="breakdown"></ul>
+            <p id="historyError" class="msg error" role="alert"></p>
+          </div>
+        </section>
 
-      <div id="subjectRow" class="subject-row hidden">
-        <label for="subjectSelect">Studying</label>
-        <select id="subjectSelect" aria-label="Subject you are studying"></select>
-      </div>
+        <section class="view hidden" data-view="board" aria-label="Leaderboard">
+          <div id="boardRoom" class="fill hidden">
+            <div id="leaderboardTabs" class="seg" role="group" aria-label="Time range">
+              <button type="button" data-period="day" aria-pressed="true">Today</button>
+              <button type="button" data-period="week" aria-pressed="false">Week</button>
+              <button type="button" data-period="month" aria-pressed="false">Month</button>
+              <button type="button" data-period="all" aria-pressed="false">All time</button>
+            </div>
+            <ol id="leaderboardList" class="ranking"></ol>
+            <p id="leaderboardEmpty" class="msg hidden">Nobody has studied here in this period.</p>
+            <p class="msg muted">Everyone who studied in this room, ranked by time in all rooms.</p>
+            <div id="leaderboardHint" class="inline-note hidden">
+              <span>Sign in to appear here.</span>
+              <button id="leaderboardSignInBtn" type="button" class="link">Sign in</button>
+            </div>
+            <p id="leaderboardError" class="msg error" role="alert"></p>
+          </div>
 
-      <section id="goalPanel" class="goal hidden" aria-label="Daily goal">
-        <div class="goal-head">
-          <span id="goalLabel"></span>
-          <span id="streakLabel" class="muted"></span>
-        </div>
-        <div class="goal-bar" aria-hidden="true"><span id="goalFill"></span></div>
-        <p id="goalHint" class="banner hidden">
-          Set a daily goal in your account to track a streak.
-        </p>
-      </section>
+          <div id="joinSection" class="empty hidden">
+            <div class="label">Study with others</div>
+            <p>Anyone who opens the same link shares one timer and one leaderboard.</p>
+            <form id="joinForm" class="inline wide">
+              <input
+                id="joinInput"
+                type="text"
+                placeholder="room-name"
+                maxlength="32"
+                pattern="[a-zA-Z0-9_\-]{1,32}"
+                title="Letters, numbers, - and _"
+                aria-label="Room name"
+                autocapitalize="none"
+                required
+              />
+              <button type="submit" class="btn primary">Join</button>
+            </form>
+            <button id="randomRoomBtn" type="button" class="link">Create a random room</button>
+          </div>
+        </section>
 
-      <section id="presenceSection" class="presence-section hidden" aria-label="Here now">
-        <div class="section-label">Here now</div>
-        <ul id="presenceList" class="presence"></ul>
-      </section>
+        <section class="view hidden" data-view="me" aria-label="Account">
+          <div id="accountSignedOut" class="empty">
+            <form id="emailForm" class="stack">
+              <p>Enter your email and we send you a sign-in code. No password.</p>
+              <input
+                id="emailInput"
+                type="email"
+                autocomplete="email"
+                placeholder="you@example.com"
+                aria-label="Email"
+                required
+              />
+              <button type="submit" class="btn primary">Send code</button>
+            </form>
+            <form id="codeForm" class="stack hidden">
+              <p id="codeHint"></p>
+              <input
+                id="codeInput"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="7"
+                placeholder="123456"
+                aria-label="Sign-in code"
+                required
+              />
+              <button type="submit" class="btn primary">Sign in</button>
+              <button id="differentEmailBtn" type="button" class="link">
+                Use a different email
+              </button>
+            </form>
+          </div>
 
-      <nav id="nav" class="toolbar hidden" aria-label="Account and statistics">
-        <button id="historyBtn" type="button">History</button>
-        <button id="leaderboardBtn" type="button">Leaderboard</button>
-        <button id="accountBtn" type="button">Sign in</button>
+          <div id="accountSignedIn" class="fill hidden">
+            <p class="who">Signed in as <strong id="accountEmail"></strong></p>
+            <div id="meTabs" class="seg" role="group" aria-label="Account sections">
+              <button type="button" data-me="profile" aria-pressed="true">Profile</button>
+              <button type="button" data-me="subjects" aria-pressed="false">Subjects</button>
+              <button type="button" data-me="delete" aria-pressed="false">Delete</button>
+            </div>
+
+            <div class="pane" data-me-pane="profile">
+              <form id="nicknameForm" class="field">
+                <label class="label" for="nicknameInput">Nickname</label>
+                <div class="inline wide">
+                  <input id="nicknameInput" type="text" minlength="2" maxlength="24" required />
+                  <button type="submit" class="btn">Save</button>
+                </div>
+              </form>
+              <form id="goalForm" class="field">
+                <label class="label" for="goalInput">Daily goal in minutes</label>
+                <div class="inline wide">
+                  <input
+                    id="goalInput"
+                    type="number"
+                    inputmode="numeric"
+                    min="5"
+                    max="1440"
+                    step="1"
+                    placeholder="No goal"
+                  />
+                  <button type="submit" class="btn">Save</button>
+                </div>
+              </form>
+              <button id="logoutBtn" type="button" class="link">Sign out</button>
+            </div>
+
+            <div class="pane hidden" data-me-pane="subjects">
+              <ul id="subjectList" class="chips subject-list"></ul>
+              <form id="subjectForm" class="inline wide">
+                <input
+                  id="subjectInput"
+                  type="text"
+                  maxlength="30"
+                  placeholder="New subject"
+                  aria-label="New subject"
+                  required
+                />
+                <button type="submit" class="btn">Add</button>
+              </form>
+            </div>
+
+            <div class="pane hidden" data-me-pane="delete">
+              <form id="deleteForm" class="stack">
+                <p>
+                  Permanently deletes your account, study history and subjects. Type your email to
+                  confirm.
+                </p>
+                <input
+                  id="deleteEmailInput"
+                  type="email"
+                  autocomplete="off"
+                  placeholder="you@example.com"
+                  aria-label="Confirm your email"
+                  required
+                />
+                <button type="submit" class="btn danger">Delete my account</button>
+              </form>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <p id="notice" class="notice" role="status"></p>
+
+      <nav id="tabs" class="tabs" aria-label="Sections">
+        <button type="button" data-tab="timer" aria-current="page">Timer</button>
+        <button type="button" data-tab="set">Set</button>
+        <button type="button" data-tab="stats">Stats</button>
+        <button type="button" data-tab="board">Board</button>
+        <button type="button" data-tab="me">Me</button>
       </nav>
-      <p id="trackHint" class="banner hidden"></p>
-      <button id="installBtn" type="button" class="link hidden">Install app</button>
-
-      <section id="joinSection" class="join hidden" aria-labelledby="joinLabel">
-        <div id="joinLabel" class="section-label">Study with others</div>
-        <p class="banner">Anyone who opens the same link shares one timer.</p>
-        <form id="joinForm" class="custom-form">
-          <input
-            id="joinInput"
-            type="text"
-            placeholder="room-name"
-            maxlength="32"
-            pattern="[a-zA-Z0-9_\-]{1,32}"
-            title="Letters, numbers, - and _"
-            aria-label="Room name"
-            required
-          />
-          <button type="submit">Join</button>
-        </form>
-        <button id="randomRoomBtn" type="button" class="link">Create a random room</button>
-      </section>
-      <p id="personalSection" class="banner hidden">
-        <a href="/">Switch to your personal timer</a>
-      </p>
-
-      <div id="audioHint" class="banner hidden">
-        Click anywhere on the page to enable alarm audio
-      </div>
-      <div id="errorBanner" class="banner error hidden" role="alert"></div>
-    </main>
-
-    <dialog id="accountDialog" aria-labelledby="accountTitle">
-      <div class="dialog-head">
-        <h2 id="accountTitle">Account</h2>
-        <button type="button" class="close" data-close aria-label="Close">×</button>
-      </div>
-
-      <div id="accountSignedOut">
-        <form id="emailForm" class="stack">
-          <p class="banner">
-            Enter your email and we will send you a sign-in code. No password needed.
-          </p>
-          <input
-            id="emailInput"
-            type="email"
-            autocomplete="email"
-            placeholder="you@example.com"
-            aria-label="Email"
-            required
-          />
-          <button type="submit" class="primary">Send code</button>
-        </form>
-        <form id="codeForm" class="stack hidden">
-          <p id="codeHint" class="banner"></p>
-          <input
-            id="codeInput"
-            type="text"
-            inputmode="numeric"
-            autocomplete="one-time-code"
-            maxlength="7"
-            placeholder="123456"
-            aria-label="Sign-in code"
-            required
-          />
-          <button type="submit" class="primary">Sign in</button>
-          <button id="differentEmailBtn" type="button" class="link">Use a different email</button>
-        </form>
-      </div>
-
-      <div id="accountSignedIn" class="hidden">
-        <p class="banner">Signed in as <strong id="accountEmail"></strong></p>
-        <form id="nicknameForm" class="stack">
-          <label class="section-label" for="nicknameInput">Nickname</label>
-          <input id="nicknameInput" type="text" minlength="2" maxlength="24" required />
-          <button type="submit">Save nickname</button>
-        </form>
-        <form id="goalForm" class="stack">
-          <label class="section-label" for="goalInput">Daily goal (minutes)</label>
-          <input id="goalInput" type="number" min="5" max="1440" step="1" placeholder="No goal" />
-          <button type="submit">Save goal</button>
-        </form>
-
-        <div class="stack">
-          <div class="section-label">Subjects</div>
-          <ul id="subjectList" class="subject-list"></ul>
-          <form id="subjectForm" class="inline-form">
-            <input
-              id="subjectInput"
-              type="text"
-              maxlength="30"
-              placeholder="New subject"
-              aria-label="New subject"
-              required
-            />
-            <button type="submit">Add</button>
-          </form>
-        </div>
-
-        <button id="logoutBtn" type="button" class="link">Sign out</button>
-
-        <details class="danger-zone">
-          <summary>Delete account</summary>
-          <form id="deleteForm" class="stack">
-            <p class="banner">
-              This permanently deletes your account, study history and subjects. It cannot be
-              undone. Type your email address to confirm.
-            </p>
-            <input
-              id="deleteEmailInput"
-              type="email"
-              autocomplete="off"
-              placeholder="you@example.com"
-              aria-label="Confirm your email"
-              required
-            />
-            <button type="submit" class="danger">Delete my account</button>
-          </form>
-        </details>
-      </div>
-
-      <p id="accountMsg" class="banner" role="status"></p>
-    </dialog>
-
-    <dialog id="historyDialog" aria-labelledby="historyTitle">
-      <div class="dialog-head">
-        <h2 id="historyTitle">Study history</h2>
-        <button type="button" class="close" data-close aria-label="Close">×</button>
-      </div>
-      <div id="historySignedOut" class="stack">
-        <p class="banner">Sign in to keep track of how much you study.</p>
-        <button id="historySignInBtn" type="button" class="primary">Sign in</button>
-      </div>
-      <div id="historyContent" class="hidden">
-        <div id="historyTabs" class="tabs" role="group" aria-label="Time range">
-          <button type="button" data-granularity="day" aria-pressed="true">Daily</button>
-          <button type="button" data-granularity="week" aria-pressed="false">Weekly</button>
-          <button type="button" data-granularity="month" aria-pressed="false">Monthly</button>
-          <button type="button" data-granularity="year" aria-pressed="false">Yearly</button>
-        </div>
-        <label class="inline-label" for="historySubject">
-          Subject
-          <select id="historySubject"></select>
-        </label>
-        <p id="historySummary" class="banner"></p>
-        <div id="historyChart"></div>
-        <div id="historyTable" class="hidden"></div>
-        <button id="historyViewToggle" type="button" class="link">Show table</button>
-        <div class="section-label">By subject</div>
-        <ul id="historyBreakdown" class="breakdown"></ul>
-        <p id="historyError" class="banner error" role="alert"></p>
-      </div>
-    </dialog>
-
-    <dialog id="leaderboardDialog" aria-labelledby="leaderboardTitle">
-      <div class="dialog-head">
-        <h2 id="leaderboardTitle">Leaderboard <span id="leaderboardRoom" class="muted"></span></h2>
-        <button type="button" class="close" data-close aria-label="Close">×</button>
-      </div>
-      <div id="leaderboardTabs" class="tabs" role="group" aria-label="Time range">
-        <button type="button" data-period="day" aria-pressed="true">Today</button>
-        <button type="button" data-period="week" aria-pressed="false">This week</button>
-        <button type="button" data-period="month" aria-pressed="false">This month</button>
-        <button type="button" data-period="all" aria-pressed="false">All time</button>
-      </div>
-      <ol id="leaderboardList" class="ranking"></ol>
-      <p class="banner">
-        Lists everyone who has studied in this room, ranked by their total study time in all rooms,
-        personal timer included.
-      </p>
-      <p id="leaderboardEmpty" class="banner hidden">Nobody has studied here in this period yet.</p>
-      <div id="leaderboardHint" class="stack hidden">
-        <p class="banner">Sign in to appear on this leaderboard.</p>
-        <button id="leaderboardSignInBtn" type="button" class="primary">Sign in</button>
-      </div>
-      <p id="leaderboardError" class="banner error" role="alert"></p>
-    </dialog>
+    </div>
   </body>
 </html>

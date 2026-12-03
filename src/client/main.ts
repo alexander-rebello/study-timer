@@ -10,6 +10,9 @@ import { initAccount } from './account-ui.ts';
 import { newRoomSlug, RoomStream, sendAction, type RoomTarget } from './api.ts';
 import { Alarm } from './audio.ts';
 import { byId, el, show } from './dom.ts';
+import { Notice } from './notice.ts';
+import { SegmentClock } from './segment-clock.ts';
+import { Views } from './views.ts';
 import { formatTime } from './format.ts';
 import { initGoal } from './goal-ui.ts';
 import { CustomHistory } from './history.ts';
@@ -20,7 +23,7 @@ import { initPomodoro } from './pomodoro-ui.ts';
 import { initPresence } from './presence-ui.ts';
 import { initPwa } from './pwa.ts';
 import { Session } from './session.ts';
-import { isSoundEnabled, setSoundEnabled } from './settings.ts';
+import { isNotifyEnabled, isSoundEnabled, setNotifyEnabled, setSoundEnabled } from './settings.ts';
 import { SubjectsModel } from './subjects.ts';
 import { initSubjectSelect } from './subjects-ui.ts';
 
@@ -34,30 +37,25 @@ const els = {
   connText: byId('connText', HTMLSpanElement),
   copyBtn: byId('copyBtn', HTMLButtonElement),
   slugLabel: byId('slugLabel', HTMLSpanElement),
+  personalLink: byId('personalLink', HTMLAnchorElement),
+  wallClock: byId('wallClock', HTMLSpanElement),
   phaseLabel: byId('phaseLabel', HTMLDivElement),
-  finishedLabel: byId('finishedLabel', HTMLDivElement),
   display: byId('display', HTMLDivElement),
   primaryBtn: byId('primaryBtn', HTMLButtonElement),
   resetBtn: byId('resetBtn', HTMLButtonElement),
   presetPills: byId('presetPills', HTMLDivElement),
-  historySection: byId('historySection', HTMLDivElement),
-  historyPills: byId('historyPills', HTMLDivElement),
   customForm: byId('customForm', HTMLFormElement),
   customInput: byId('customInput', HTMLInputElement),
   soundToggle: byId('soundToggle', HTMLInputElement),
-  nav: byId('nav', HTMLElement),
-  historyBtn: byId('historyBtn', HTMLButtonElement),
-  leaderboardBtn: byId('leaderboardBtn', HTMLButtonElement),
-  accountBtn: byId('accountBtn', HTMLButtonElement),
+  notifyToggle: byId('notifyToggle', HTMLInputElement),
   installBtn: byId('installBtn', HTMLButtonElement),
-  trackHint: byId('trackHint', HTMLParagraphElement),
-  joinSection: byId('joinSection', HTMLElement),
+  trackHint: byId('trackHint', HTMLButtonElement),
+  boardRoom: byId('boardRoom', HTMLDivElement),
+  joinSection: byId('joinSection', HTMLDivElement),
   joinForm: byId('joinForm', HTMLFormElement),
   joinInput: byId('joinInput', HTMLInputElement),
   randomRoomBtn: byId('randomRoomBtn', HTMLButtonElement),
-  personalSection: byId('personalSection', HTMLParagraphElement),
-  audioHint: byId('audioHint', HTMLDivElement),
-  errorBanner: byId('errorBanner', HTMLDivElement),
+  notice: byId('notice', HTMLParagraphElement),
 };
 
 // "/" is the visitor's personal timer; any other path is a shared room.
@@ -66,6 +64,9 @@ const target: RoomTarget = slug === '' ? null : slug;
 const roomName = target === null ? 'Personal' : `/${target}`;
 
 const alarm = new Alarm();
+const views = new Views(document);
+const notice = new Notice(els.notice);
+const clock = new SegmentClock(els.display);
 const customHistory = new CustomHistory(localStorage);
 const session = new Session();
 const subjects = new SubjectsModel();
@@ -95,12 +96,26 @@ function remainingMs(): number {
 }
 
 function notify(title: string, body: string): void {
-  if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
+  if (
+    isNotifyEnabled(localStorage) &&
+    'Notification' in window &&
+    Notification.permission === 'granted' &&
+    document.hidden
+  ) {
     new Notification(title, { body });
   }
 }
 
+let wallText = '';
+function tickWallClock(): void {
+  const text = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (text === wallText) return;
+  wallText = text;
+  els.wallClock.textContent = text;
+}
+
 function tick(): void {
+  tickWallClock();
   const rem = remainingMs();
   // A Pomodoro never "finishes": the server rolls it into the next phase and pushes a new snapshot.
   if (room.status === 'running' && room.mode === 'timer') {
@@ -119,47 +134,47 @@ function tick(): void {
 function render(rem: number): void {
   const label = phaseLabel(room);
   els.display.classList.toggle('finished', finished);
-  els.finishedLabel.classList.toggle('hidden', !finished);
-  show(els.phaseLabel, label !== null && !finished);
-  els.phaseLabel.textContent = label;
   els.display.classList.toggle('break', room.mode === 'pomodoro' && room.phase === 'break');
+  els.display.classList.toggle('running', room.status === 'running' && !finished);
+  els.phaseLabel.textContent = finished ? 'Session complete' : (label ?? '');
 
   if (finished) {
-    els.display.textContent = '00:00';
-    els.primaryBtn.textContent = `Start Again (${String(Math.round(room.durationMs / MS_PER_MIN))}m)`;
+    clock.set('00:00');
+    els.primaryBtn.textContent = `Again · ${String(Math.round(room.durationMs / MS_PER_MIN))}m`;
     document.title = `Done! · ${roomName}`;
     return;
   }
 
   const formatted = formatTime(rem);
-  els.display.textContent = formatted;
+  clock.set(formatted);
   document.title = `${formatted} · ${label === null ? '' : `${label} · `}${roomName}`;
   els.primaryBtn.textContent =
     room.status === 'running' ? 'Pause' : room.status === 'paused' ? 'Resume' : 'Start';
 }
 
 function pill(mins: number, activeMins: number | null, removable: boolean): HTMLElement {
-  const btn = el('button', mins === activeMins ? 'pill active' : 'pill', `${String(mins)}m`);
+  const btn = el('button', mins === activeMins ? 'chip active' : 'chip', `${String(mins)}m`);
   btn.type = 'button';
   btn.dataset.mins = String(mins);
   if (!removable) return btn;
 
-  const remove = el('button', 'pill-remove', '×');
+  const remove = el('button', 'chip-x', '×');
   remove.type = 'button';
   remove.dataset.removeMins = String(mins);
   remove.setAttribute('aria-label', `Forget ${String(mins)} minutes`);
   remove.title = 'Forget this duration';
-  const group = el('span', 'pill-group');
+  const group = el('span', 'chip-group');
   group.append(btn, remove);
   return group;
 }
 
 function renderPills(): void {
   const activeMins = room.mode === 'timer' ? Math.round(room.durationMs / MS_PER_MIN) : null;
-  els.presetPills.replaceChildren(...PRESET_MINUTES.map((m) => pill(m, activeMins, false)));
   const recent = customHistory.list().filter((m) => !PRESET_MINUTES.includes(m));
-  show(els.historySection, recent.length > 0);
-  els.historyPills.replaceChildren(...recent.map((m) => pill(m, activeMins, true)));
+  els.presetPills.replaceChildren(
+    ...PRESET_MINUTES.map((m) => pill(m, activeMins, false)),
+    ...recent.map((m) => pill(m, activeMins, true)),
+  );
 }
 
 function setConnected(connected: boolean): void {
@@ -168,15 +183,11 @@ function setConnected(connected: boolean): void {
 }
 
 function showError(message: string | null): void {
-  els.errorBanner.textContent = message ?? '';
-  els.errorBanner.classList.toggle('hidden', message === null);
+  notice.error(message);
 }
 
 function act(action: RoomAction): void {
   alarm.unlock();
-  if ('Notification' in window && Notification.permission === 'default') {
-    void Notification.requestPermission();
-  }
   sendAction(target, action).then(
     () => {
       showError(null);
@@ -209,7 +220,9 @@ function applySnapshot(next: RoomSnapshot): void {
   renderPills();
   pomodoro.render(next);
   tick();
-  els.audioHint.classList.toggle('hidden', room.status !== 'running' || alarm.unlocked);
+  notice.hint(
+    room.status === 'running' && !alarm.unlocked ? 'Tap anywhere to enable the alarm' : null,
+  );
   // Study time is credited by the server, so progress changes whenever the timer starts or stops.
   if (previous.status !== next.status) goal.refresh();
 }
@@ -222,27 +235,30 @@ const stream = new RoomStream(target, {
 
 // --- Accounts, goal, subjects, history and leaderboard ---
 
-const account = initAccount(session, subjects, () => {
+const openAccount = (): void => {
+  views.go('me');
+};
+initAccount(session, subjects, notice, () => {
   // The server credits study time per connection, so the stream must be reopened under the new identity.
   stream.reconnect();
 });
-const history = initHistory(session, subjects, account.open);
+initHistory(session, subjects, views, openAccount);
 const goal = initGoal(session);
-const leaderboard = target === null ? null : initLeaderboard(target, session, account.open);
+if (target !== null) initLeaderboard(target, session, views, openAccount);
 initSubjectSelect(session, subjects, showError);
 initPwa(els.installBtn);
 
 let wasSignedIn = false;
 function renderSession(): void {
   const user = session.user;
-  show(els.nav, session.authEnabled);
-  show(els.leaderboardBtn, target !== null);
-  els.accountBtn.textContent = user ? user.nickname : 'Sign in';
+  views.setAvailable('stats', session.authEnabled);
+  views.setAvailable('me', session.authEnabled);
+  views.setAvailable('board', target === null || session.authEnabled);
   show(els.trackHint, session.authEnabled && user === null);
   els.trackHint.textContent =
     target === null
-      ? 'Sign in to track your study time and keep your personal timer on every device.'
-      : 'Sign in to track your study time and appear on the leaderboard.';
+      ? 'Sign in to track your study time'
+      : 'Sign in to track time and join the board';
   if ((user !== null) !== wasSignedIn) {
     wasSignedIn = user !== null;
     if (user) void subjects.load();
@@ -250,17 +266,15 @@ function renderSession(): void {
   }
 }
 session.onChange(renderSession);
-
-els.historyBtn.addEventListener('click', history.open);
-els.leaderboardBtn.addEventListener('click', () => leaderboard?.open());
-els.accountBtn.addEventListener('click', account.open);
+els.trackHint.addEventListener('click', openAccount);
 
 // --- Personal vs shared rooms ---
 
 els.slugLabel.textContent = roomName;
-show(els.copyBtn, target !== null);
+els.copyBtn.disabled = target === null;
+show(els.personalLink, target !== null);
+show(els.boardRoom, target !== null);
 show(els.joinSection, target === null);
-show(els.personalSection, target !== null);
 
 els.joinForm.addEventListener('submit', (e) => {
   e.preventDefault();
@@ -290,6 +304,24 @@ els.soundToggle.addEventListener('change', () => {
   if (els.soundToggle.checked) alarm.unlock();
 });
 
+els.notifyToggle.checked = isNotifyEnabled(localStorage);
+if (!('Notification' in window)) {
+  els.notifyToggle.checked = false;
+  els.notifyToggle.disabled = true;
+}
+els.notifyToggle.addEventListener('change', () => {
+  if (!els.notifyToggle.checked) {
+    setNotifyEnabled(localStorage, false);
+    return;
+  }
+  void Notification.requestPermission().then((permission) => {
+    const granted = permission === 'granted';
+    els.notifyToggle.checked = granted;
+    setNotifyEnabled(localStorage, granted);
+    if (!granted) notice.error('Notifications are blocked in the browser settings');
+  });
+});
+
 window.addEventListener('focus', () => {
   alarm.stop();
 });
@@ -300,7 +332,7 @@ for (const type of ['click', 'keydown'] as const) {
   window.addEventListener(type, () => {
     alarm.unlock();
     alarm.stop();
-    els.audioHint.classList.add('hidden');
+    notice.hint(null);
   });
 }
 
@@ -336,10 +368,7 @@ els.customForm.addEventListener('submit', (e) => {
 
 els.copyBtn.addEventListener('click', () => {
   void navigator.clipboard.writeText(location.href).then(() => {
-    els.slugLabel.textContent = 'Copied!';
-    window.setTimeout(() => {
-      els.slugLabel.textContent = roomName;
-    }, 1200);
+    notice.info('Room link copied');
   });
 });
 

@@ -9,7 +9,6 @@ export function initGoal(session: Session): { refresh: () => void } {
   const label = byId('goalLabel', HTMLSpanElement);
   const streak = byId('streakLabel', HTMLSpanElement);
   const fill = byId('goalFill', HTMLSpanElement);
-  const hint = byId('goalHint', HTMLParagraphElement);
   let requestId = 0;
 
   const refresh = (): void => {
@@ -25,7 +24,6 @@ export function initGoal(session: Session): { refresh: () => void } {
         fill.style.width = `${String(progress.percent)}%`;
         fill.classList.toggle('reached', progress.reached);
         panel.classList.toggle('has-goal', goal.goalMinutes !== null);
-        show(hint, goal.goalMinutes === null);
       })
       .catch(() => {
         // The panel is informational; leave the previous numbers in place if a refresh fails.

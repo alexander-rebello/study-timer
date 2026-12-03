@@ -2,7 +2,7 @@ import type { PresenceInfo } from '../shared/room.ts';
 import { byId, el, show } from './dom.ts';
 import { presenceItems } from './presence.ts';
 
-/** The "Here now" list for shared rooms. */
+/** The single-line "here now" strip for shared rooms. */
 export function initPresence(enabled: boolean): { render: (info: PresenceInfo) => void } {
   const section = byId('presenceSection', HTMLElement);
   const list = byId('presenceList', HTMLUListElement);

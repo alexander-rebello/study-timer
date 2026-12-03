@@ -1,26 +1,30 @@
 import { GRANULARITIES, type Granularity, type HistoryResponse } from '../shared/api.ts';
 import { fetchHistory } from './api.ts';
+import { collapseSubjects } from './breakdown.ts';
 import { renderHistoryChart, renderHistoryTable } from './chart.ts';
-import { byId, initDialog, show } from './dom.ts';
+import { byId, el, initSegmented, show } from './dom.ts';
 import { formatDuration } from './format.ts';
-import { el } from './dom.ts';
 import type { Session } from './session.ts';
 import type { SubjectsModel } from './subjects.ts';
+import type { Views } from './views.ts';
 
 const SUMMARY_LABEL: Record<Granularity, string> = {
-  day: 'last 14 days',
-  week: 'last 12 weeks',
-  month: 'last 12 months',
-  year: 'last 5 years',
+  day: '14 days',
+  week: '12 weeks',
+  month: '12 months',
+  year: '5 years',
 };
+
+/** The most subject rows the screen can hold without scrolling. */
+const BREAKDOWN_ROWS = 3;
 
 /** Personal study history with a day/week/month/year overview. */
 export function initHistory(
   session: Session,
   subjects: SubjectsModel,
+  views: Views,
   openAccount: () => void,
-): { open: () => void } {
-  const dialog = byId('historyDialog', HTMLDialogElement);
+): void {
   const signedOut = byId('historySignedOut', HTMLDivElement);
   const content = byId('historyContent', HTMLDivElement);
   const tabs = byId('historyTabs', HTMLDivElement);
@@ -32,7 +36,6 @@ export function initHistory(
   const breakdown = byId('historyBreakdown', HTMLUListElement);
   const error = byId('historyError', HTMLParagraphElement);
   const signIn = byId('historySignInBtn', HTMLButtonElement);
-  initDialog(dialog);
 
   let granularity: Granularity = 'day';
   let showTable = false;
@@ -42,7 +45,7 @@ export function initHistory(
   const renderView = (): void => {
     show(chart, !showTable);
     show(table, showTable);
-    viewToggle.textContent = showTable ? 'Show chart' : 'Show table';
+    viewToggle.textContent = showTable ? 'Chart' : 'Table';
     if (!latest) return;
     if (showTable) renderHistoryTable(table, latest);
     else renderHistoryChart(chart, latest);
@@ -51,14 +54,14 @@ export function initHistory(
   const renderBreakdown = (data: HistoryResponse): void => {
     const total = data.subjects.reduce((sum, s) => sum + s.ms, 0);
     breakdown.replaceChildren(
-      ...data.subjects.map((subject) => {
+      ...collapseSubjects(data.subjects, BREAKDOWN_ROWS).map((subject) => {
         const share = total === 0 ? 0 : Math.round((subject.ms / total) * 100);
         const row = el('li', 'breakdown-row');
         const bar = el('span', 'breakdown-bar');
         bar.style.width = `${String(share)}%`;
         row.append(
           el('span', 'breakdown-name', subject.name),
-          el('span', 'breakdown-time', `${formatDuration(subject.ms)} (${String(share)}%)`),
+          el('span', 'breakdown-time', `${formatDuration(subject.ms)} · ${String(share)}%`),
           bar,
         );
         return row;
@@ -89,7 +92,7 @@ export function initHistory(
       .then((data) => {
         if (id !== requestId) return;
         latest = data;
-        summary.textContent = `${formatDuration(data.totalMs)} studied in the ${SUMMARY_LABEL[data.granularity]}`;
+        summary.textContent = `${formatDuration(data.totalMs)} · ${SUMMARY_LABEL[data.granularity]}`;
         renderView();
         renderBreakdown(data);
       })
@@ -102,21 +105,12 @@ export function initHistory(
     const signedInNow = session.user !== null;
     show(signedOut, !signedInNow);
     show(content, signedInNow);
-    if (dialog.open && signedInNow) load();
+    if (views.current === 'stats' && signedInNow) load();
   };
   session.onChange(syncAuth);
 
-  tabs.addEventListener('click', (e) => {
-    const button =
-      e.target instanceof Element
-        ? e.target.closest<HTMLButtonElement>('[data-granularity]')
-        : null;
-    const value = GRANULARITIES.find((g) => g === button?.dataset.granularity);
-    if (!value) return;
+  initSegmented(tabs, 'granularity', GRANULARITIES, (value) => {
     granularity = value;
-    tabs.querySelectorAll<HTMLButtonElement>('[data-granularity]').forEach((b) => {
-      b.setAttribute('aria-pressed', String(b.dataset.granularity === value));
-    });
     load();
   });
 
@@ -124,17 +118,10 @@ export function initHistory(
     showTable = !showTable;
     renderView();
   });
-
-  signIn.addEventListener('click', () => {
-    dialog.close();
-    openAccount();
+  window.addEventListener('resize', () => {
+    if (views.current === 'stats') renderView();
   });
 
-  return {
-    open: (): void => {
-      syncAuth();
-      dialog.showModal();
-      if (session.user) load();
-    },
-  };
+  signIn.addEventListener('click', openAccount);
+  views.onEnter('stats', syncAuth);
 }

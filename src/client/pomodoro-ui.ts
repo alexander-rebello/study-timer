@@ -40,7 +40,7 @@ export function initPomodoro(start: (focusMin: number, breakMin: number) => void
             room.breakMs === breakMin * MS_PER_MIN;
           const pill = el(
             'button',
-            active ? 'pill active' : 'pill',
+            active ? 'chip active' : 'chip',
             `${String(focusMin)} / ${String(breakMin)}`,
           );
           pill.type = 'button';
