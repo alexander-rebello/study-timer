@@ -28,6 +28,11 @@ export class Alarm {
     if (this.#enabled) this.#repeating.start();
   }
 
+  /** A single chime, used for Pomodoro phase changes. */
+  chimeOnce(): void {
+    if (this.#enabled) this.#chime();
+  }
+
   stop(): void {
     this.#repeating.stop();
   }

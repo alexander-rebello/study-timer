@@ -1,12 +1,15 @@
 import type {
+  GoalResponse,
   Granularity,
   HistoryResponse,
   LeaderboardPeriod,
   LeaderboardResponse,
   MeResponse,
+  Subject,
+  SubjectsResponse,
   UserInfo,
 } from '../shared/api.ts';
-import type { RoomAction, RoomSnapshot } from '../shared/room.ts';
+import type { PresenceInfo, RoomAction, RoomSnapshot } from '../shared/room.ts';
 
 /** A room slug for a shared room, or null for the visitor's personal room. */
 export type RoomTarget = string | null;
@@ -44,13 +47,41 @@ export async function logout(): Promise<void> {
   await request('POST', '/api/auth/logout', {});
 }
 
-export async function changeNickname(nickname: string): Promise<UserInfo> {
-  return (await request<{ user: UserInfo }>('PATCH', '/api/me', { nickname })).user;
+export async function updateProfile(patch: {
+  nickname?: string;
+  dailyGoalMinutes?: number | null;
+}): Promise<UserInfo> {
+  return (await request<{ user: UserInfo }>('PATCH', '/api/me', patch)).user;
 }
 
-export function fetchHistory(granularity: Granularity): Promise<HistoryResponse> {
+export async function deleteAccount(email: string): Promise<void> {
+  await request('DELETE', '/api/me', { email });
+}
+
+export function fetchHistory(
+  granularity: Granularity,
+  subject: string | null,
+): Promise<HistoryResponse> {
   const query = new URLSearchParams({ granularity, tz: timeZone() });
+  if (subject !== null) query.set('subject', subject);
   return request('GET', `/api/history?${query.toString()}`);
+}
+
+export const fetchGoal = (): Promise<GoalResponse> =>
+  request('GET', `/api/goal?${new URLSearchParams({ tz: timeZone() }).toString()}`);
+
+export const fetchSubjects = (): Promise<SubjectsResponse> => request('GET', '/api/subjects');
+
+export async function createSubject(name: string): Promise<Subject> {
+  return (await request<{ subject: Subject }>('POST', '/api/subjects', { name })).subject;
+}
+
+export async function deleteSubject(id: number): Promise<void> {
+  await request('DELETE', `/api/subjects/${String(id)}`);
+}
+
+export async function setActiveSubject(id: number | null): Promise<void> {
+  await request('PUT', '/api/subjects/active', { id });
 }
 
 export function fetchLeaderboard(
@@ -67,6 +98,7 @@ export async function newRoomSlug(): Promise<string> {
 
 export interface RoomStreamHandlers {
   onSnapshot: (snapshot: RoomSnapshot) => void;
+  onPresence: (presence: PresenceInfo) => void;
   onConnectionChange: (connected: boolean) => void;
 }
 
@@ -97,6 +129,9 @@ export class RoomStream {
     source.onmessage = (e: MessageEvent<string>): void => {
       this.#handlers.onSnapshot(JSON.parse(e.data) as RoomSnapshot);
     };
+    source.addEventListener('presence', (e) => {
+      this.#handlers.onPresence(JSON.parse((e as MessageEvent<string>).data) as PresenceInfo);
+    });
     this.#source = source;
   }
 

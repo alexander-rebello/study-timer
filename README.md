@@ -9,15 +9,24 @@ The root URL (`/`) is your **personal timer**: private to you, and shared across
 - **Personal and group timers**: `/` is private, any other path is a shared room (`[a-zA-Z0-9_-]{1,32}`).
 - **Real-time sync** over Server-Sent Events, with server clock-offset correction so all clients show the same time.
 - **Start, pause, resume, reset**, presets (30/45/60/90 min) and custom durations (1 min to 24 h). Recent custom durations are remembered per browser and can be removed individually.
+- **Pomodoro mode**: automatic focus and break cycles (25/5, 50/10 or custom), driven by the server so everyone in a room moves through the phases together. Break time is never counted as studying.
+- **Who is here**: shared rooms show who is connected and who is studying right now.
 - **Alarm**: Web Audio chime that plays for at most 15 seconds, with an on/off toggle, plus a browser notification when the tab is in the background.
-- **Passwordless accounts**: enter an email, receive a 6-digit code, done. No password. Choose and change a nickname.
-- **Study history**: time studied while signed in, shown as daily, weekly, monthly and yearly charts (with a table view).
-- **Per-room leaderboard** for group rooms (today, week, month, all time). Only nicknames are shown, never emails.
-- **Persistence** in SQLite. Timer rooms expire after 7 days without changes; study history is kept.
+- **Passwordless accounts**: enter an email, receive a 6-digit code, done. No password. Choose and change a nickname, or delete your account and all its data.
+- **Study history**: time studied while signed in, shown as daily, weekly, monthly and yearly charts (with a table view), filterable by subject.
+- **Subjects**: tag what you are studying ("Maths") and see where your time goes.
+- **Daily goal and streaks**: set a goal in minutes, see today's progress and your current streak.
+- **Per-room leaderboard** (today, week, month, all time) for group rooms. Only nicknames are shown, never emails.
+- **Installable app**: a web app manifest, icons and a small service worker let browsers install it like an app.
+- **Persistence** in SQLite. Timer rooms expire after 7 days without changes; study history is kept until you delete your account.
 
 ### How study time is counted
 
-Time counts while you are **signed in**, **connected to the room** and its **timer is running**, from the moment you joined. Someone who joins 10 minutes into a session is credited for what remains. Pausing, resetting or leaving stops the clock. Time in your personal timer counts toward your history but never appears on a leaderboard.
+Time counts while you are **signed in**, **connected to the room** and its **timer is running** (in Pomodoro mode, only during focus phases), from the moment you joined. Someone who joins 10 minutes into a session is credited for what remains. Pausing, resetting or leaving stops the clock. Time is tagged with your active subject at the time.
+
+**Leaderboards** list everyone who has studied in that room at least once, ranked by their _total_ study time in the chosen period across all rooms, personal timer included. Joining a room therefore shows your overall total, under your nickname, to anyone who opens that room's leaderboard.
+
+**Streaks**: a day counts when you reach your daily goal (any studied minute counts if you have no goal). A streak stays alive through today if yesterday counted.
 
 ## Quick start
 
@@ -92,13 +101,14 @@ SSE needs response buffering disabled and a long read timeout. See [`nginx.conf.
 | `GET`   | `/api/leaderboard/:slug` | Room ranking (`period`, `tz` query params)           |
 | `GET`   | `/healthz`               | Health check                                         |
 
-Writes require `Content-Type: application/json`. Room actions:
+Shared room streams also send an `event: presence` message listing who is in the room. Writes require `Content-Type: application/json`. Room actions:
 
 ```json
 { "action": "start" }
 { "action": "pause" }
 { "action": "reset" }
 { "action": "set", "durationMs": 1500000 }
+{ "action": "pomodoro", "focusMs": 1500000, "breakMs": 300000 }
 ```
 
 ## Project layout
@@ -108,17 +118,19 @@ src/
   shared/             Types and limits shared by server and client
   server/
     main.ts           Entry point: config, database, mail, signals
-    app.ts            HTTP router and handlers
-    room.ts           Pure timer state machine
+    app.ts            Composition root: wiring, static files, dispatch, errors
+    router.ts         Route table types and matching
+    routes/           HTTP handlers: rooms, accounts and subjects, stats
+    rooms.ts          Live room runtime: SSE, actions, Pomodoro phase timers, presence
+    room.ts           Pure timer and Pomodoro state machine
     study.ts          Credits study time to connected, signed-in users
-    stats.ts          Time-zone aware bucketing for history and leaderboards
-    auth.ts           Passwordless login, sessions, nicknames
+    stats.ts          Time-zone aware bucketing, daily totals, streaks
+    auth.ts, sessions.ts   Passwordless login, sessions, profile, account deletion
     db.ts             SQLite connection and migrations
-    store.ts, users.ts, study-store.ts   Persistence
-    hub.ts            SSE subscriber registry
-    mailer.ts         SMTP and console mailers
-    ratelimit.ts, http.ts, static.ts, slug.ts, config.ts
+    store.ts, users.ts, subjects.ts, study-store.ts   Persistence
+    hub.ts, scheduler.ts, mailer.ts, ratelimit.ts, http.ts, static.ts, slug.ts, config.ts
   client/             Browser code, compiled to dist/public/assets/js
-public/               HTML and CSS, copied into dist/public
+public/               HTML, CSS, manifest, service worker, icons (copied into dist/public)
+scripts/              make-icons.py regenerates the PNG app icons
 test/                 node:test suites
 ```

@@ -16,6 +16,9 @@ const CONTENT_TYPES: Readonly<Record<string, string>> = {
   '.webmanifest': 'application/manifest+json',
 };
 
+/** Files served from the site root: the service worker needs root scope. Everything else lives in assets/. */
+const ROOT_FILES: readonly string[] = ['sw.js', 'manifest.webmanifest'];
+
 function read(file: string): StaticFile {
   return {
     body: fs.readFileSync(file),
@@ -27,7 +30,11 @@ function read(file: string): StaticFile {
  * Loads the app shell and every file under `assets/` into memory once at startup.
  * Requests are matched against this fixed map, so path traversal is impossible by construction.
  */
-export function loadStatic(dir: string): { index: StaticFile; assets: Map<string, StaticFile> } {
+export function loadStatic(dir: string): {
+  index: StaticFile;
+  assets: Map<string, StaticFile>;
+  rootFiles: Map<string, StaticFile>;
+} {
   const assets = new Map<string, StaticFile>();
   const assetsDir = path.join(dir, 'assets');
   if (fs.existsSync(assetsDir)) {
@@ -38,5 +45,10 @@ export function loadStatic(dir: string): { index: StaticFile; assets: Map<string
       assets.set(urlPath, read(full));
     }
   }
-  return { index: read(path.join(dir, 'index.html')), assets };
+  const rootFiles = new Map<string, StaticFile>();
+  for (const name of ROOT_FILES) {
+    const file = path.join(dir, name);
+    if (fs.existsSync(file)) rootFiles.set(`/${name}`, read(file));
+  }
+  return { index: read(path.join(dir, 'index.html')), assets, rootFiles };
 }

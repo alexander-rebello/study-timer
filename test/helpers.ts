@@ -7,12 +7,39 @@ import type { DatabaseSync } from 'node:sqlite';
 import { createApp, type App, type AppOptions } from '../src/server/app.ts';
 import { openDatabase } from '../src/server/db.ts';
 import type { MailMessage, Mailer } from '../src/server/mailer.ts';
+import type { Scheduler } from '../src/server/scheduler.ts';
 import { RoomStore } from '../src/server/store.ts';
 import { StudyStore } from '../src/server/study-store.ts';
+import { SubjectStore } from '../src/server/subjects.ts';
 import { UserStore } from '../src/server/users.ts';
-import type { RoomSnapshot } from '../src/shared/room.ts';
+import type { PresenceInfo, RoomSnapshot } from '../src/shared/room.ts';
+
+/** Records scheduled callbacks so a test can fire a Pomodoro phase boundary by hand. */
+export class FakeScheduler implements Scheduler {
+  readonly #pending = new Map<string, () => void>();
+
+  schedule(key: string, _delayMs: number, run: () => void): void {
+    this.#pending.set(key, run);
+  }
+
+  cancel(key: string): void {
+    this.#pending.delete(key);
+  }
+
+  isScheduled(key: string): boolean {
+    return this.#pending.has(key);
+  }
+
+  fire(key: string): void {
+    const run = this.#pending.get(key);
+    if (!run) throw new Error(`Nothing scheduled for ${key}`);
+    this.#pending.delete(key);
+    run();
+  }
+}
 
 export interface TestServer {
+  scheduler: FakeScheduler;
   app: App;
   db: DatabaseSync;
   base: string;
@@ -35,6 +62,8 @@ export async function startServer(options: StartOptions = {}): Promise<TestServe
   fs.writeFileSync(path.join(staticDir, 'index.html'), '<!doctype html><title>t</title>');
   fs.writeFileSync(path.join(staticDir, 'assets', 'styles.css'), 'body{}');
   fs.writeFileSync(path.join(staticDir, 'secret.txt'), 'nope');
+  fs.writeFileSync(path.join(staticDir, 'sw.js'), '// worker');
+  fs.writeFileSync(path.join(staticDir, 'manifest.webmanifest'), '{"name":"t"}');
 
   const db = openDatabase(':memory:');
   const store = new RoomStore(db);
@@ -46,10 +75,13 @@ export async function startServer(options: StartOptions = {}): Promise<TestServe
     },
   };
   let now = options.startMs ?? Date.now();
+  const scheduler = new FakeScheduler();
   const app = createApp({
     store,
     users: new UserStore(db),
+    subjects: new SubjectStore(db),
     study: new StudyStore(db),
+    scheduler,
     mailer: options.accounts === false ? null : mailer,
     staticDir,
     keepaliveMs: 60_000,
@@ -59,6 +91,7 @@ export async function startServer(options: StartOptions = {}): Promise<TestServe
   });
   await new Promise<void>((resolve) => app.server.listen(0, '127.0.0.1', resolve));
   return {
+    scheduler,
     app,
     db,
     base: `http://127.0.0.1:${String((app.server.address() as AddressInfo).port)}`,
@@ -133,10 +166,12 @@ export class Browser {
     assert.equal(verified.status, 200);
   }
 
-  /** Opens an SSE stream and returns a reader that yields parsed `data:` events. */
-  async subscribe(
-    pathname: string,
-  ): Promise<{ next: () => Promise<RoomSnapshot>; close: () => void }> {
+  /** Opens an SSE stream; snapshots and presence events are read from separate queues. */
+  async subscribe(pathname: string): Promise<{
+    next: () => Promise<RoomSnapshot>;
+    nextPresence: () => Promise<PresenceInfo>;
+    close: () => void;
+  }> {
     const controller = new AbortController();
     const headers = new Headers();
     if (this.#cookies.size > 0) headers.set('Cookie', this.cookieHeader);
@@ -147,19 +182,29 @@ export class Browser {
     assert.ok(res.body);
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
     let buffer = '';
-    return {
-      async next(): Promise<RoomSnapshot> {
-        for (;;) {
-          const match = /data: (.*)\n\n/.exec(buffer);
-          if (match?.[1] !== undefined) {
-            buffer = buffer.slice(match.index + match[0].length);
-            return JSON.parse(match[1]) as RoomSnapshot;
-          }
-          const { value, done } = await reader.read();
-          if (done) throw new Error('stream ended');
-          buffer += value;
+    const queues: Record<'message' | 'presence', unknown[]> = { message: [], presence: [] };
+
+    async function pull(kind: 'message' | 'presence'): Promise<unknown> {
+      for (;;) {
+        const ready = queues[kind].shift();
+        if (ready !== undefined) return ready;
+        const { value, done } = await reader.read();
+        if (done) throw new Error('stream ended');
+        buffer += value;
+        for (let end = buffer.indexOf('\n\n'); end >= 0; end = buffer.indexOf('\n\n')) {
+          const frame = buffer.slice(0, end);
+          buffer = buffer.slice(end + 2);
+          const data = /^data: (.*)$/m.exec(frame)?.[1];
+          if (data === undefined) continue;
+          const event = /^event: (.*)$/m.exec(frame)?.[1] === 'presence' ? 'presence' : 'message';
+          queues[event].push(JSON.parse(data));
         }
-      },
+      }
+    }
+
+    return {
+      next: async () => (await pull('message')) as RoomSnapshot,
+      nextPresence: async () => (await pull('presence')) as PresenceInfo,
       close: (): void => {
         controller.abort();
       },

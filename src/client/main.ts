@@ -1,5 +1,7 @@
 import {
+  DEFAULT_BREAK_MS,
   DEFAULT_DURATION_MS,
+  DEFAULT_FOCUS_MS,
   MAX_DURATION_MS,
   type RoomAction,
   type RoomSnapshot,
@@ -9,21 +11,30 @@ import { newRoomSlug, RoomStream, sendAction, type RoomTarget } from './api.ts';
 import { Alarm } from './audio.ts';
 import { byId, el, show } from './dom.ts';
 import { formatTime } from './format.ts';
+import { initGoal } from './goal-ui.ts';
 import { CustomHistory } from './history.ts';
 import { initHistory } from './history-ui.ts';
 import { initLeaderboard } from './leaderboard-ui.ts';
+import { phaseChanged, phaseLabel } from './pomodoro.ts';
+import { initPomodoro } from './pomodoro-ui.ts';
+import { initPresence } from './presence-ui.ts';
+import { initPwa } from './pwa.ts';
 import { Session } from './session.ts';
 import { isSoundEnabled, setSoundEnabled } from './settings.ts';
+import { SubjectsModel } from './subjects.ts';
+import { initSubjectSelect } from './subjects-ui.ts';
 
 const PRESET_MINUTES = [30, 45, 60, 90];
 const TICK_MS = 200;
 const MS_PER_MIN = 60_000;
+const GOAL_REFRESH_MS = 60_000;
 
 const els = {
   connDot: byId('connDot', HTMLSpanElement),
   connText: byId('connText', HTMLSpanElement),
   copyBtn: byId('copyBtn', HTMLButtonElement),
   slugLabel: byId('slugLabel', HTMLSpanElement),
+  phaseLabel: byId('phaseLabel', HTMLDivElement),
   finishedLabel: byId('finishedLabel', HTMLDivElement),
   display: byId('display', HTMLDivElement),
   primaryBtn: byId('primaryBtn', HTMLButtonElement),
@@ -38,6 +49,7 @@ const els = {
   historyBtn: byId('historyBtn', HTMLButtonElement),
   leaderboardBtn: byId('leaderboardBtn', HTMLButtonElement),
   accountBtn: byId('accountBtn', HTMLButtonElement),
+  installBtn: byId('installBtn', HTMLButtonElement),
   trackHint: byId('trackHint', HTMLParagraphElement),
   joinSection: byId('joinSection', HTMLElement),
   joinForm: byId('joinForm', HTMLFormElement),
@@ -56,6 +68,7 @@ const roomName = target === null ? 'Personal' : `/${target}`;
 const alarm = new Alarm();
 const customHistory = new CustomHistory(localStorage);
 const session = new Session();
+const subjects = new SubjectsModel();
 
 let room: RoomSnapshot = {
   slug,
@@ -64,6 +77,11 @@ let room: RoomSnapshot = {
   endTimestamp: null,
   remainingMs: DEFAULT_DURATION_MS,
   serverNow: Date.now(),
+  mode: 'timer',
+  phase: 'focus',
+  focusMs: DEFAULT_FOCUS_MS,
+  breakMs: DEFAULT_BREAK_MS,
+  cycle: 0,
 };
 /** Server clock minus local clock, so every client counts down against the same reference. */
 let clockOffset = 0;
@@ -76,21 +94,22 @@ function remainingMs(): number {
   return Math.max(0, room.endTimestamp - (Date.now() + clockOffset));
 }
 
-function notifyFinished(): void {
+function notify(title: string, body: string): void {
   if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
-    new Notification('Study Timer Done', { body: `${roomName} timer finished.` });
+    new Notification(title, { body });
   }
 }
 
 function tick(): void {
   const rem = remainingMs();
-  if (room.status === 'running') {
+  // A Pomodoro never "finishes": the server rolls it into the next phase and pushes a new snapshot.
+  if (room.status === 'running' && room.mode === 'timer') {
     if (rem > 0) sawRunning = true;
     else if (!finished) {
       finished = true;
       if (sawRunning) {
         alarm.start();
-        notifyFinished();
+        notify('Study Timer Done', `${roomName} timer finished.`);
       }
     }
   }
@@ -98,8 +117,12 @@ function tick(): void {
 }
 
 function render(rem: number): void {
+  const label = phaseLabel(room);
   els.display.classList.toggle('finished', finished);
   els.finishedLabel.classList.toggle('hidden', !finished);
+  show(els.phaseLabel, label !== null && !finished);
+  els.phaseLabel.textContent = label;
+  els.display.classList.toggle('break', room.mode === 'pomodoro' && room.phase === 'break');
 
   if (finished) {
     els.display.textContent = '00:00';
@@ -110,12 +133,12 @@ function render(rem: number): void {
 
   const formatted = formatTime(rem);
   els.display.textContent = formatted;
-  document.title = `${formatted} · ${roomName}`;
+  document.title = `${formatted} · ${label === null ? '' : `${label} · `}${roomName}`;
   els.primaryBtn.textContent =
     room.status === 'running' ? 'Pause' : room.status === 'paused' ? 'Resume' : 'Start';
 }
 
-function pill(mins: number, activeMins: number, removable: boolean): HTMLElement {
+function pill(mins: number, activeMins: number | null, removable: boolean): HTMLElement {
   const btn = el('button', mins === activeMins ? 'pill active' : 'pill', `${String(mins)}m`);
   btn.type = 'button';
   btn.dataset.mins = String(mins);
@@ -132,7 +155,7 @@ function pill(mins: number, activeMins: number, removable: boolean): HTMLElement
 }
 
 function renderPills(): void {
-  const activeMins = Math.round(room.durationMs / MS_PER_MIN);
+  const activeMins = room.mode === 'timer' ? Math.round(room.durationMs / MS_PER_MIN) : null;
   els.presetPills.replaceChildren(...PRESET_MINUTES.map((m) => pill(m, activeMins, false)));
   const recent = customHistory.list().filter((m) => !PRESET_MINUTES.includes(m));
   show(els.historySection, recent.length > 0);
@@ -164,31 +187,52 @@ function act(action: RoomAction): void {
   );
 }
 
+const pomodoro = initPomodoro((focusMin, breakMin) => {
+  act({ action: 'pomodoro', focusMs: focusMin * MS_PER_MIN, breakMs: breakMin * MS_PER_MIN });
+});
+const presence = initPresence(target !== null);
+
 function applySnapshot(next: RoomSnapshot): void {
+  const previous = room;
   clockOffset = next.serverNow - Date.now();
   room = next;
   finished = false;
   sawRunning = false;
   alarm.stop();
+  if (phaseChanged(previous, next)) {
+    alarm.chimeOnce();
+    notify(
+      next.phase === 'break' ? 'Break time' : 'Back to focus',
+      `${roomName}: ${phaseLabel(next) ?? ''}`,
+    );
+  }
   renderPills();
+  pomodoro.render(next);
   tick();
   els.audioHint.classList.toggle('hidden', room.status !== 'running' || alarm.unlocked);
+  // Study time is credited by the server, so progress changes whenever the timer starts or stops.
+  if (previous.status !== next.status) goal.refresh();
 }
 
 const stream = new RoomStream(target, {
   onSnapshot: applySnapshot,
+  onPresence: presence.render,
   onConnectionChange: setConnected,
 });
 
-// --- Accounts, history and leaderboard ---
+// --- Accounts, goal, subjects, history and leaderboard ---
 
-const account = initAccount(session, () => {
+const account = initAccount(session, subjects, () => {
   // The server credits study time per connection, so the stream must be reopened under the new identity.
   stream.reconnect();
 });
-const history = initHistory(session, account.open);
+const history = initHistory(session, subjects, account.open);
+const goal = initGoal(session);
 const leaderboard = target === null ? null : initLeaderboard(target, session, account.open);
+initSubjectSelect(session, subjects, showError);
+initPwa(els.installBtn);
 
+let wasSignedIn = false;
 function renderSession(): void {
   const user = session.user;
   show(els.nav, session.authEnabled);
@@ -199,6 +243,11 @@ function renderSession(): void {
     target === null
       ? 'Sign in to track your study time and keep your personal timer on every device.'
       : 'Sign in to track your study time and appear on the leaderboard.';
+  if ((user !== null) !== wasSignedIn) {
+    wasSignedIn = user !== null;
+    if (user) void subjects.load();
+    else subjects.clear();
+  }
 }
 session.onChange(renderSession);
 
@@ -295,8 +344,12 @@ els.copyBtn.addEventListener('click', () => {
 });
 
 renderPills();
+pomodoro.render(room);
 renderSession();
 tick();
 stream.connect();
 void session.refresh();
 window.setInterval(tick, TICK_MS);
+window.setInterval(() => {
+  if (room.status === 'running') goal.refresh();
+}, GOAL_REFRESH_MS);

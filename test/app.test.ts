@@ -388,7 +388,7 @@ describe('study history and leaderboard', () => {
     assert.equal(bobs.buckets.at(-1)?.ms, 4 * MIN);
   });
 
-  it('keeps study time from personal rooms in the history but off any leaderboard', async () => {
+  it('counts personal-timer time in history and in the totals ranked in rooms', async () => {
     const stream = await ada.subscribe('/api/private/events');
     await stream.next();
     await ada.json('POST', '/api/private/room', { action: 'start' });
@@ -405,7 +405,8 @@ describe('study history and leaderboard', () => {
     const board = (await (
       await ada.fetch('/api/leaderboard/study?period=all&tz=UTC')
     ).json()) as LeaderboardResponse;
-    assert.equal(board.entries.find((e) => e.nickname === 'Ada')?.ms, 10 * MIN);
+    // Ranked by everything studied, wherever it happened: 10 min in the room plus 3 in the personal timer.
+    assert.equal(board.entries.find((e) => e.nickname === 'Ada')?.ms, 13 * MIN);
   });
 
   it('stops crediting someone who leaves the room while the timer keeps running', async () => {

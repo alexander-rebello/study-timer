@@ -198,3 +198,56 @@ export function buildHistory(
   }
   return [...totals].map(([key, ms]) => ({ key, ms }));
 }
+
+export function dayKeyOf(ms: number, timeZone: string): string {
+  return dayKey(civilDate(ms, timeZone));
+}
+
+export function shiftDayKey(key: string, days: number): string {
+  return dayKey(addDays(parseDayKey(key), days));
+}
+
+/** Studied milliseconds per local calendar day (YYYY-MM-DD). */
+export function dailyTotals(segments: readonly Segment[], timeZone: string): Map<string, number> {
+  const totals = new Map<string, number>();
+  for (const segment of segments) {
+    for (const [day, ms] of splitByDay(segment, timeZone)) {
+      totals.set(day, (totals.get(day) ?? 0) + ms);
+    }
+  }
+  return totals;
+}
+
+export interface StreakStats {
+  current: number;
+  best: number;
+}
+
+/**
+ * A day counts when it reaches `thresholdMs`. The current streak is still alive if only
+ * yesterday counts, because today is not over yet.
+ */
+export function streakStats(
+  totals: ReadonlyMap<string, number>,
+  thresholdMs: number,
+  today: string,
+): StreakStats {
+  const counts = (day: string): boolean => (totals.get(day) ?? 0) >= thresholdMs;
+
+  let cursor = counts(today) ? today : shiftDayKey(today, -1);
+  let current = 0;
+  while (counts(cursor)) {
+    current += 1;
+    cursor = shiftDayKey(cursor, -1);
+  }
+
+  let best = 0;
+  let run = 0;
+  let previous: string | null = null;
+  for (const day of [...totals.keys()].filter(counts).sort()) {
+    run = previous !== null && shiftDayKey(previous, 1) === day ? run + 1 : 1;
+    best = Math.max(best, run);
+    previous = day;
+  }
+  return { current, best };
+}

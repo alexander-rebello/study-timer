@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import {
   bucketKeys,
   buildHistory,
+  dailyTotals,
+  dayKeyOf,
+  shiftDayKey,
+  streakStats,
   historyRangeStart,
   isValidTimeZone,
   periodStart,
@@ -124,4 +128,56 @@ describe('historyRangeStart', () => {
 it('validates time zones', () => {
   assert.ok(isValidTimeZone('Europe/Berlin'));
   assert.equal(isValidTimeZone('Not/AZone'), false);
+});
+
+describe('dailyTotals and streakStats', () => {
+  const MIN = 60_000;
+  const day = (iso: string, minutes: number): { startMs: number; endMs: number } => ({
+    startMs: utc(`${iso}T10:00:00Z`),
+    endMs: utc(`${iso}T10:00:00Z`) + minutes * MIN,
+  });
+
+  it('totals per local day, splitting across midnight', () => {
+    const totals = dailyTotals(
+      [{ startMs: utc('2026-03-03T23:30:00Z'), endMs: utc('2026-03-04T00:30:00Z') }],
+      'UTC',
+    );
+    assert.equal(totals.get('2026-03-03'), 30 * MIN);
+    assert.equal(totals.get('2026-03-04'), 30 * MIN);
+  });
+
+  it('counts consecutive days that reach the goal', () => {
+    const totals = dailyTotals(
+      [day('2026-03-02', 60), day('2026-03-03', 45), day('2026-03-04', 50)],
+      'UTC',
+    );
+    assert.deepEqual(streakStats(totals, 45 * MIN, '2026-03-04'), { current: 3, best: 3 });
+  });
+
+  it('keeps the streak alive when only today is still short', () => {
+    const totals = dailyTotals(
+      [day('2026-03-02', 60), day('2026-03-03', 60), day('2026-03-04', 5)],
+      'UTC',
+    );
+    assert.deepEqual(streakStats(totals, 30 * MIN, '2026-03-04'), { current: 2, best: 2 });
+  });
+
+  it('breaks the streak after a missed day, remembering the best run', () => {
+    const totals = dailyTotals(
+      [day('2026-02-20', 60), day('2026-02-21', 60), day('2026-02-22', 60), day('2026-03-04', 60)],
+      'UTC',
+    );
+    assert.deepEqual(streakStats(totals, 30 * MIN, '2026-03-04'), { current: 1, best: 3 });
+    assert.deepEqual(streakStats(totals, 30 * MIN, '2026-03-06'), { current: 0, best: 3 });
+  });
+
+  it('is zero with no study at all', () => {
+    assert.deepEqual(streakStats(new Map(), MIN, '2026-03-04'), { current: 0, best: 0 });
+  });
+
+  it('shifts day keys across month boundaries', () => {
+    assert.equal(shiftDayKey('2026-03-01', -1), '2026-02-28');
+    assert.equal(shiftDayKey('2026-12-31', 1), '2027-01-01');
+    assert.equal(dayKeyOf(utc('2026-03-02T23:30:00Z'), 'Asia/Tokyo'), '2026-03-03');
+  });
 });

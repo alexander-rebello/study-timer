@@ -1,9 +1,15 @@
-import { changeNickname, logout, requestLoginCode, verifyLoginCode } from './api.ts';
+import { deleteAccount, logout, requestLoginCode, updateProfile, verifyLoginCode } from './api.ts';
 import { byId, initDialog, show } from './dom.ts';
 import type { Session } from './session.ts';
+import type { SubjectsModel } from './subjects.ts';
+import { renderSubjectList } from './subjects-ui.ts';
 
 /** Sign-in dialog (email, then code) and the signed-in profile (nickname, sign out). */
-export function initAccount(session: Session, onAuthChange: () => void): { open: () => void } {
+export function initAccount(
+  session: Session,
+  subjects: SubjectsModel,
+  onAuthChange: () => void,
+): { open: () => void } {
   const dialog = byId('accountDialog', HTMLDialogElement);
   const signedOut = byId('accountSignedOut', HTMLDivElement);
   const signedIn = byId('accountSignedIn', HTMLDivElement);
@@ -17,6 +23,13 @@ export function initAccount(session: Session, onAuthChange: () => void): { open:
   const nicknameForm = byId('nicknameForm', HTMLFormElement);
   const nicknameInput = byId('nicknameInput', HTMLInputElement);
   const logoutBtn = byId('logoutBtn', HTMLButtonElement);
+  const goalForm = byId('goalForm', HTMLFormElement);
+  const goalInput = byId('goalInput', HTMLInputElement);
+  const subjectList = byId('subjectList', HTMLUListElement);
+  const subjectForm = byId('subjectForm', HTMLFormElement);
+  const subjectInput = byId('subjectInput', HTMLInputElement);
+  const deleteForm = byId('deleteForm', HTMLFormElement);
+  const deleteEmail = byId('deleteEmailInput', HTMLInputElement);
   const message = byId('accountMsg', HTMLParagraphElement);
   initDialog(dialog);
 
@@ -50,11 +63,18 @@ export function initAccount(session: Session, onAuthChange: () => void): { open:
     if (user) {
       accountEmail.textContent = user.email;
       nicknameInput.value = user.nickname;
+      goalInput.value = user.dailyGoalMinutes === null ? '' : String(user.dailyGoalMinutes);
     }
+    renderSubjectList(subjectList, subjects, (id) => {
+      subjects.remove(id).catch((err: unknown) => {
+        say(err instanceof Error ? err.message : String(err), true);
+      });
+    });
     codeHint.textContent =
       pendingEmail === null ? '' : `We sent a 6-digit code to ${pendingEmail}.`;
   };
   session.onChange(render);
+  subjects.onChange(render);
 
   emailForm.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -92,15 +112,49 @@ export function initAccount(session: Session, onAuthChange: () => void): { open:
   nicknameForm.addEventListener('submit', (e) => {
     e.preventDefault();
     submit(nicknameForm, async () => {
-      session.set(await changeNickname(nicknameInput.value));
+      session.set(await updateProfile({ nickname: nicknameInput.value }));
       onAuthChange();
       say('Nickname saved');
+    });
+  });
+
+  goalForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const minutes = goalInput.value.trim() === '' ? null : Number(goalInput.value);
+    submit(goalForm, async () => {
+      session.set(await updateProfile({ dailyGoalMinutes: minutes }));
+      onAuthChange();
+      say(minutes === null ? 'Goal removed' : 'Goal saved');
+    });
+  });
+
+  subjectForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = subjectInput.value;
+    submit(subjectForm, async () => {
+      await subjects.add(name);
+      subjectInput.value = '';
+    });
+  });
+
+  deleteForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const email = deleteEmail.value;
+    submit(deleteForm, async () => {
+      await deleteAccount(email);
+      deleteEmail.value = '';
+      pendingEmail = null;
+      session.set(null);
+      subjects.clear();
+      onAuthChange();
+      dialog.close();
     });
   });
 
   logoutBtn.addEventListener('click', () => {
     void logout().then(() => {
       session.set(null);
+      subjects.clear();
       onAuthChange();
       dialog.close();
     });

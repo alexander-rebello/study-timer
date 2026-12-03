@@ -21,12 +21,21 @@ export class StudyTracker {
   /** roomKey -> end of the currently running countdown. Absent when the room is not running. */
   readonly #until = new Map<string, number>();
   readonly #open = new Map<string, Map<number, OpenSegment>>();
+  /** userId -> subject that new study time is tagged with. */
+  readonly #subjects = new Map<number, number | null>();
 
   constructor(sink: SegmentSink) {
     this.#sink = sink;
   }
 
-  connect(roomKey: string, userId: number, room: Room, now: number): void {
+  connect(
+    roomKey: string,
+    userId: number,
+    subjectId: number | null,
+    room: Room,
+    now: number,
+  ): void {
+    this.#subjects.set(userId, subjectId);
     this.#trackRoom(roomKey, room, now);
     const users = this.#presence.get(roomKey) ?? new Map<number, number>();
     users.set(userId, (users.get(userId) ?? 0) + 1);
@@ -56,6 +65,39 @@ export class StudyTracker {
     this.#sync(roomKey, now);
   }
 
+  /** Re-tags a person's ongoing study: time so far keeps the old subject, the rest gets the new one. */
+  setSubject(userId: number, subjectId: number | null, now: number): void {
+    if (this.#subjects.get(userId) === subjectId) return;
+    this.#subjects.set(userId, subjectId);
+    for (const [roomKey, segments] of [...this.#open]) {
+      const segment = segments.get(userId);
+      if (segment) {
+        this.#finish(roomKey, userId, segment, now);
+        this.#sync(roomKey, now);
+      }
+    }
+  }
+
+  /** Users currently being credited in a room. */
+  studying(roomKey: string, now: number): Set<number> {
+    this.#sync(roomKey, now);
+    return new Set(this.#open.get(roomKey)?.keys());
+  }
+
+  /** Forgets a deleted account; returns the rooms it was present in. */
+  removeUser(userId: number, now: number): string[] {
+    const rooms: string[] = [];
+    for (const [roomKey, users] of [...this.#presence]) {
+      if (!users.has(userId)) continue;
+      rooms.push(roomKey);
+      const segment = this.#open.get(roomKey)?.get(userId);
+      if (segment) this.#finish(roomKey, userId, segment, now);
+      users.delete(userId);
+    }
+    this.#subjects.delete(userId);
+    return rooms;
+  }
+
   /** Persists progress of open segments and closes those whose countdown has ended. */
   heartbeat(now: number): void {
     for (const roomKey of [...this.#open.keys()]) this.#sync(roomKey, now);
@@ -74,7 +116,13 @@ export class StudyTracker {
   }
 
   #trackRoom(roomKey: string, room: Room, now: number): void {
-    if (room.status === 'running' && room.endTimestamp !== null && room.endTimestamp > now) {
+    // Breaks do not count as studying.
+    if (
+      room.status === 'running' &&
+      room.phase === 'focus' &&
+      room.endTimestamp !== null &&
+      room.endTimestamp > now
+    ) {
       this.#until.set(roomKey, room.endTimestamp);
     } else {
       this.#until.delete(roomKey);
@@ -97,7 +145,10 @@ export class StudyTracker {
     if (live !== undefined) {
       for (const userId of this.#presence.get(roomKey)?.keys() ?? []) {
         if (!segments.has(userId)) {
-          segments.set(userId, { id: this.#sink.open(userId, roomKey, now), until: live });
+          segments.set(userId, {
+            id: this.#sink.open(userId, roomKey, now, this.#subjects.get(userId) ?? null),
+            until: live,
+          });
         }
       }
     }

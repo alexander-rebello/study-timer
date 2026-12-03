@@ -12,6 +12,9 @@ const ELEMENT_CLASS: Readonly<Record<string, string>> = {
   span: 'HTMLSpanElement',
   dialog: 'HTMLDialogElement',
   ol: 'HTMLOListElement',
+  ul: 'HTMLUListElement',
+  select: 'HTMLSelectElement',
+  details: 'HTMLDetailsElement',
 };
 
 /** `byId` throws at startup if markup and code disagree, which would blank the whole page. */

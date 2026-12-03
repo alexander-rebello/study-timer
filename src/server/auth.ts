@@ -1,5 +1,12 @@
 import crypto from 'node:crypto';
-import { LOGIN_CODE_LENGTH, NICKNAME_MAX, NICKNAME_MIN, NICKNAME_PATTERN } from '../shared/api.ts';
+import {
+  GOAL_MAX_MINUTES,
+  GOAL_MIN_MINUTES,
+  LOGIN_CODE_LENGTH,
+  NICKNAME_MAX,
+  NICKNAME_MIN,
+  NICKNAME_PATTERN,
+} from '../shared/api.ts';
 import { HttpError } from './http.ts';
 import type { Mailer } from './mailer.ts';
 import type { User, UserStore } from './users.ts';
@@ -49,6 +56,23 @@ function defaultCode(): string {
 
 function defaultToken(): string {
   return crypto.randomBytes(32).toString('base64url');
+}
+
+/** Null clears the goal. */
+function validGoal(raw: unknown): number | null {
+  if (raw === null) return null;
+  if (
+    typeof raw !== 'number' ||
+    !Number.isInteger(raw) ||
+    raw < GOAL_MIN_MINUTES ||
+    raw > GOAL_MAX_MINUTES
+  ) {
+    throw new HttpError(
+      400,
+      `Daily goal must be ${String(GOAL_MIN_MINUTES)}-${String(GOAL_MAX_MINUTES)} minutes`,
+    );
+  }
+  return raw;
 }
 
 function safeEqual(a: string, b: string): boolean {
@@ -133,6 +157,34 @@ export class AuthService {
   }
 
   setNickname(user: User, raw: unknown): User {
+    return this.updateProfile(user, { nickname: raw });
+  }
+
+  /** Applies whichever of `nickname` and `dailyGoalMinutes` are present, all or nothing. */
+  updateProfile(user: User, patch: { nickname?: unknown; dailyGoalMinutes?: unknown }): User {
+    const nickname = 'nickname' in patch ? this.#validNickname(user, patch.nickname) : undefined;
+    const goal = 'dailyGoalMinutes' in patch ? validGoal(patch.dailyGoalMinutes) : undefined;
+    let updated = user;
+    if (nickname !== undefined) {
+      this.#store.setNickname(user.id, nickname, nicknameKey(nickname));
+      updated = { ...updated, nickname };
+    }
+    if (goal !== undefined) {
+      this.#store.setDailyGoal(user.id, goal);
+      updated = { ...updated, dailyGoalMin: goal };
+    }
+    return updated;
+  }
+
+  /** Permanently deletes the account; the caller must repeat the account's email to confirm. */
+  deleteAccount(user: User, confirmEmail: unknown): void {
+    if (typeof confirmEmail !== 'string' || confirmEmail.trim().toLowerCase() !== user.email) {
+      throw new HttpError(400, 'Type your email address to confirm');
+    }
+    this.#store.deleteUser(user.id, user.email);
+  }
+
+  #validNickname(user: User, raw: unknown): string {
     const nickname = typeof raw === 'string' ? raw.trim() : '';
     if (
       nickname.length < NICKNAME_MIN ||
@@ -144,12 +196,10 @@ export class AuthService {
         `Nickname must be ${String(NICKNAME_MIN)}-${String(NICKNAME_MAX)} characters: letters, numbers, spaces, . _ -`,
       );
     }
-    const key = nicknameKey(nickname);
-    const owner = this.#store.nicknameOwner(key);
+    const owner = this.#store.nicknameOwner(nicknameKey(nickname));
     if (owner !== undefined && owner !== user.id)
       throw new HttpError(409, 'That nickname is taken');
-    this.#store.setNickname(user.id, nickname, key);
-    return { ...user, nickname };
+    return nickname;
   }
 
   #register(email: string, now: number): User {

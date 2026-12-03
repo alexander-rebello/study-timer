@@ -41,6 +41,22 @@ const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX study_segments_user ON study_segments (user_id, end_ms);
   CREATE INDEX study_segments_room ON study_segments (room_key, end_ms);`,
+  `ALTER TABLE rooms ADD COLUMN mode TEXT NOT NULL DEFAULT 'timer';
+  ALTER TABLE rooms ADD COLUMN phase TEXT NOT NULL DEFAULT 'focus';
+  ALTER TABLE rooms ADD COLUMN focus_ms INTEGER NOT NULL DEFAULT 1500000;
+  ALTER TABLE rooms ADD COLUMN break_ms INTEGER NOT NULL DEFAULT 300000;
+  ALTER TABLE rooms ADD COLUMN cycle INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE subjects (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    name_key TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    UNIQUE (user_id, name_key)
+  );
+  ALTER TABLE users ADD COLUMN daily_goal_min INTEGER;
+  ALTER TABLE users ADD COLUMN active_subject_id INTEGER REFERENCES subjects (id) ON DELETE SET NULL;
+  ALTER TABLE study_segments ADD COLUMN subject_id INTEGER REFERENCES subjects (id) ON DELETE SET NULL;`,
 ];
 
 /**

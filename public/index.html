@@ -4,6 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Study Timer</title>
+    <meta name="theme-color" content="#0f1115" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/assets/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/assets/icons/icon-192.png" />
     <link rel="stylesheet" href="/assets/styles.css" />
     <script type="module" src="/assets/js/client/main.js"></script>
   </head>
@@ -18,6 +22,7 @@
         </button>
       </div>
 
+      <div id="phaseLabel" class="section-label hidden"></div>
       <div id="finishedLabel" class="section-label hidden">Session complete</div>
       <div id="display" class="timer-display" role="timer" aria-live="off">--:--</div>
 
@@ -47,10 +52,57 @@
         <button type="submit">Set</button>
       </form>
 
+      <div class="section-label">Pomodoro</div>
+      <div id="pomodoroPills" class="pills"></div>
+      <form id="pomodoroForm" class="custom-form">
+        <input
+          id="focusInput"
+          type="number"
+          min="1"
+          max="180"
+          step="1"
+          placeholder="Focus"
+          aria-label="Focus minutes"
+          required
+        />
+        <input
+          id="breakInput"
+          type="number"
+          min="1"
+          max="60"
+          step="1"
+          placeholder="Break"
+          aria-label="Break minutes"
+          required
+        />
+        <button type="submit">Set</button>
+      </form>
+
       <label class="toggle">
         <input id="soundToggle" type="checkbox" role="switch" checked />
         <span>Alarm sound</span>
       </label>
+
+      <div id="subjectRow" class="subject-row hidden">
+        <label for="subjectSelect">Studying</label>
+        <select id="subjectSelect" aria-label="Subject you are studying"></select>
+      </div>
+
+      <section id="goalPanel" class="goal hidden" aria-label="Daily goal">
+        <div class="goal-head">
+          <span id="goalLabel"></span>
+          <span id="streakLabel" class="muted"></span>
+        </div>
+        <div class="goal-bar" aria-hidden="true"><span id="goalFill"></span></div>
+        <p id="goalHint" class="banner hidden">
+          Set a daily goal in your account to track a streak.
+        </p>
+      </section>
+
+      <section id="presenceSection" class="presence-section hidden" aria-label="Here now">
+        <div class="section-label">Here now</div>
+        <ul id="presenceList" class="presence"></ul>
+      </section>
 
       <nav id="nav" class="toolbar hidden" aria-label="Account and statistics">
         <button id="historyBtn" type="button">History</button>
@@ -58,6 +110,7 @@
         <button id="accountBtn" type="button">Sign in</button>
       </nav>
       <p id="trackHint" class="banner hidden"></p>
+      <button id="installBtn" type="button" class="link hidden">Install app</button>
 
       <section id="joinSection" class="join hidden" aria-labelledby="joinLabel">
         <div id="joinLabel" class="section-label">Study with others</div>
@@ -132,7 +185,48 @@
           <input id="nicknameInput" type="text" minlength="2" maxlength="24" required />
           <button type="submit">Save nickname</button>
         </form>
+        <form id="goalForm" class="stack">
+          <label class="section-label" for="goalInput">Daily goal (minutes)</label>
+          <input id="goalInput" type="number" min="5" max="1440" step="1" placeholder="No goal" />
+          <button type="submit">Save goal</button>
+        </form>
+
+        <div class="stack">
+          <div class="section-label">Subjects</div>
+          <ul id="subjectList" class="subject-list"></ul>
+          <form id="subjectForm" class="inline-form">
+            <input
+              id="subjectInput"
+              type="text"
+              maxlength="30"
+              placeholder="New subject"
+              aria-label="New subject"
+              required
+            />
+            <button type="submit">Add</button>
+          </form>
+        </div>
+
         <button id="logoutBtn" type="button" class="link">Sign out</button>
+
+        <details class="danger-zone">
+          <summary>Delete account</summary>
+          <form id="deleteForm" class="stack">
+            <p class="banner">
+              This permanently deletes your account, study history and subjects. It cannot be
+              undone. Type your email address to confirm.
+            </p>
+            <input
+              id="deleteEmailInput"
+              type="email"
+              autocomplete="off"
+              placeholder="you@example.com"
+              aria-label="Confirm your email"
+              required
+            />
+            <button type="submit" class="danger">Delete my account</button>
+          </form>
+        </details>
       </div>
 
       <p id="accountMsg" class="banner" role="status"></p>
@@ -154,10 +248,16 @@
           <button type="button" data-granularity="month" aria-pressed="false">Monthly</button>
           <button type="button" data-granularity="year" aria-pressed="false">Yearly</button>
         </div>
+        <label class="inline-label" for="historySubject">
+          Subject
+          <select id="historySubject"></select>
+        </label>
         <p id="historySummary" class="banner"></p>
         <div id="historyChart"></div>
         <div id="historyTable" class="hidden"></div>
         <button id="historyViewToggle" type="button" class="link">Show table</button>
+        <div class="section-label">By subject</div>
+        <ul id="historyBreakdown" class="breakdown"></ul>
         <p id="historyError" class="banner error" role="alert"></p>
       </div>
     </dialog>
@@ -174,6 +274,10 @@
         <button type="button" data-period="all" aria-pressed="false">All time</button>
       </div>
       <ol id="leaderboardList" class="ranking"></ol>
+      <p class="banner">
+        Lists everyone who has studied in this room, ranked by their total study time in all rooms,
+        personal timer included.
+      </p>
       <p id="leaderboardEmpty" class="banner hidden">Nobody has studied here in this period yet.</p>
       <div id="leaderboardHint" class="stack hidden">
         <p class="banner">Sign in to appear on this leaderboard.</p>
