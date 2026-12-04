@@ -14,6 +14,7 @@ import {
 } from '../shared/settings.ts';
 import { newRoomSlug, RoomStream, saveSettings, sendAction, type RoomTarget } from './api.ts';
 import { Alarm } from './audio.ts';
+import { FillBackdrop } from './fill-backdrop.ts';
 import { shouldReload } from './build.ts';
 import { byId, initSegmented, show } from './dom.ts';
 import { Notice } from './notice.ts';
@@ -106,8 +107,14 @@ function setClockStyle(style: UserSettings['clock']): void {
   if (style === clockStyle) return;
   clockStyle = style;
   els.display.dataset.style = style;
-  clock.destroy?.();
   clock = createClock(style, els.display);
+}
+
+let backdrop: FillBackdrop | null = null;
+function setFillEffect(on: boolean): void {
+  if (on === (backdrop !== null)) return;
+  backdrop?.destroy();
+  backdrop = on ? new FillBackdrop() : null;
 }
 
 let room: RoomSnapshot = {
@@ -177,19 +184,23 @@ function tick(): void {
 function render(rem: number): void {
   const label = phaseLabel(room);
   els.display.classList.toggle('finished', finished);
-  els.display.classList.toggle('break', room.mode === 'pomodoro' && room.phase === 'break');
+  const onBreak = room.mode === 'pomodoro' && room.phase === 'break';
+  els.display.classList.toggle('break', onBreak);
   els.display.classList.toggle('running', room.status === 'running' && !finished);
   els.phaseLabel.textContent = finished ? 'Session complete' : (label ?? '');
 
   if (finished) {
     clock.set('00:00', 0);
+    backdrop?.set(0, onBreak);
     els.primaryBtn.textContent = `Again · ${String(Math.round(room.durationMs / MS_PER_MIN))}m`;
     document.title = `Done! · ${roomName}`;
     return;
   }
 
   const formatted = formatTime(rem);
-  clock.set(formatted, room.durationMs > 0 ? rem / room.durationMs : 0);
+  const share = room.durationMs > 0 ? rem / room.durationMs : 0;
+  clock.set(formatted, share);
+  backdrop?.set(share, onBreak);
   document.title = `${formatted} · ${label === null ? '' : `${label} · `}${roomName}`;
   els.primaryBtn.textContent =
     room.status === 'running' ? 'Pause' : room.status === 'paused' ? 'Resume' : 'Start';
@@ -391,6 +402,7 @@ els.customInput.max = String(MAX_TIMER_PRESET_MIN);
 function applySettings(settings: UserSettings): void {
   applyAppearance(settings);
   setClockStyle(settings.clock);
+  setFillEffect(settings.fillEffect);
   alarm.enabled = settings.sound;
   settingsPane.enabled = settings.hideTimerSettings;
   renderPills();

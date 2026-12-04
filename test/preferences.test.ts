@@ -54,6 +54,19 @@ describe('parseSettings', () => {
     for (const clock of CLOCK_STYLES) assert.equal(parseSettings({ clock }).clock, clock);
   });
 
+  it('leaves the fill effect off by default and reads an explicit choice', () => {
+    assert.equal(DEFAULT_SETTINGS.fillEffect, false);
+    assert.equal(parseSettings({ fillEffect: true }).fillEffect, true);
+    assert.equal(parseSettings({ fillEffect: 'yes' }).fillEffect, false);
+  });
+
+  it('turns the removed fill watch into the digital watch with the fill effect', () => {
+    const parsed = parseSettings({ clock: 'fill' });
+    assert.equal(parsed.clock, 'led');
+    assert.equal(parsed.fillEffect, true);
+    assert.equal(parseSettings({ clock: 'fill', fillEffect: false }).fillEffect, true);
+  });
+
   it('keeps valid fields when others are broken', () => {
     const parsed = parseSettings({ palette: 'rose', clock: 'analog', sound: 'yes' });
     assert.equal(parsed.palette, 'rose');

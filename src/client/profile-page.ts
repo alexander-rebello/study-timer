@@ -38,6 +38,7 @@ const els = {
   soundToggle: byId('soundToggle', HTMLInputElement),
   notifyToggle: byId('notifyToggle', HTMLInputElement),
   hideSettingsToggle: byId('hideSettingsToggle', HTMLInputElement),
+  fillToggle: byId('fillToggle', HTMLInputElement),
   themeTabs: byId('themeTabs', HTMLDivElement),
   clockSelect: byId('clockSelect', HTMLSelectElement),
   paletteSwatches: byId('paletteSwatches', HTMLDivElement),
@@ -306,6 +307,7 @@ els.paletteSwatches.replaceChildren(
 function showSettings(settings: UserSettings): void {
   els.soundToggle.checked = settings.sound;
   els.hideSettingsToggle.checked = settings.hideTimerSettings;
+  els.fillToggle.checked = settings.fillEffect;
   els.clockSelect.value = settings.clock;
   els.paletteSwatches.querySelectorAll<HTMLButtonElement>('[data-palette]').forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.palette === settings.palette));
@@ -332,6 +334,11 @@ els.soundToggle.addEventListener('change', () => {
 els.hideSettingsToggle.addEventListener('change', () => {
   const hideTimerSettings = els.hideSettingsToggle.checked;
   prefs.update((s) => ({ ...s, hideTimerSettings }));
+});
+
+els.fillToggle.addEventListener('change', () => {
+  const fillEffect = els.fillToggle.checked;
+  prefs.update((s) => ({ ...s, fillEffect }));
 });
 
 els.clockSelect.addEventListener('change', () => {

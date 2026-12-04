@@ -6,7 +6,7 @@ try {
   var root = document.documentElement;
   if (saved.theme === 'light' || saved.theme === 'dark') root.dataset.theme = saved.theme;
   if (/^[a-z]+$/.test(saved.palette || '')) root.dataset.palette = saved.palette;
-  if (/^[a-z]+$/.test(saved.clock || '')) root.dataset.clock = saved.clock;
+  if (saved.fillEffect === true || saved.clock === 'fill') root.dataset.fill = 'on';
 } catch {
   // Storage can be blocked; the defaults then apply.
 }

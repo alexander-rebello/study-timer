@@ -21,7 +21,6 @@ export const CLOCK_LABELS: Readonly<Record<ClockStyle, string>> = {
   ring: 'Ring',
   flip: 'Flip',
   minimal: 'Minimal',
-  fill: 'Fill',
   dots: 'Dots',
 };
 

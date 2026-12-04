@@ -2,7 +2,7 @@ export const THEMES = ['system', 'light', 'dark'] as const;
 export type ThemeChoice = (typeof THEMES)[number];
 
 /** How the countdown is drawn: a segmented digital display, or an analog watch face. */
-export const CLOCK_STYLES = ['led', 'analog', 'ring', 'flip', 'minimal', 'fill', 'dots'] as const;
+export const CLOCK_STYLES = ['led', 'analog', 'ring', 'flip', 'minimal', 'dots'] as const;
 export type ClockStyle = (typeof CLOCK_STYLES)[number];
 
 /** Each palette defines an accent for both the dark and the light theme. */
@@ -31,6 +31,8 @@ export interface UserSettings {
   hideTimerSettings: boolean;
   theme: ThemeChoice;
   clock: ClockStyle;
+  /** Drains the page background as the phase runs out, behind any watch. */
+  fillEffect: boolean;
   palette: PaletteId;
   /** Countdown suggestions in minutes. Removable; the defaults are only the starting list. */
   timerPresets: number[];
@@ -48,6 +50,7 @@ export const DEFAULT_SETTINGS: Readonly<UserSettings> = {
   hideTimerSettings: true,
   theme: 'system',
   clock: 'led',
+  fillEffect: false,
   palette: 'amber',
   timerPresets: [30, 45, 60],
   pomodoroPresets: [
@@ -93,6 +96,8 @@ function pomodoroPresets(value: unknown): PomodoroPreset[] {
  */
 export function parseSettings(raw: unknown): UserSettings {
   const o = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
+  // 'fill' used to be a watch type; saved copies keep its look as a watch plus the effect.
+  const legacyFill = o.clock === 'fill';
   return {
     sound: typeof o.sound === 'boolean' ? o.sound : DEFAULT_SETTINGS.sound,
     hideTimerSettings:
@@ -101,6 +106,7 @@ export function parseSettings(raw: unknown): UserSettings {
         : DEFAULT_SETTINGS.hideTimerSettings,
     theme: oneOf(o.theme, THEMES, DEFAULT_SETTINGS.theme),
     clock: oneOf(o.clock, CLOCK_STYLES, DEFAULT_SETTINGS.clock),
+    fillEffect: legacyFill || (typeof o.fillEffect === 'boolean' ? o.fillEffect : false),
     palette: oneOf(o.palette, PALETTES, DEFAULT_SETTINGS.palette),
     timerPresets: timerPresets(o.timerPresets),
     pomodoroPresets: pomodoroPresets(o.pomodoroPresets),

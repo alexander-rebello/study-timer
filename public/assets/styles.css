@@ -876,7 +876,7 @@ option {
   font-family: var(--mono);
   font-weight: 700;
 }
-/* Sits behind the whole page, so the fill face drains the website background itself. */
+/* Sits behind the whole page, so the fill effect drains the website background itself. */
 .fill-backdrop {
   position: fixed;
   inset: 0;
@@ -898,7 +898,6 @@ option {
   opacity: 1;
 }
 .clock[data-style='minimal'],
-.clock[data-style='fill'],
 .clock[data-style='flip'] {
   container-type: inline-size;
 }
@@ -1040,12 +1039,12 @@ option {
     transform: rotateX(0);
   }
 }
-/* The fill watch drains the page behind the panels, so let a little of it show through. */
-:root[data-clock='fill'] .panel {
+/* The fill effect drains the page behind the panels, so let a little of it show through. */
+:root[data-fill='on'] .panel {
   background: color-mix(in srgb, var(--panel) 80%, transparent);
 }
 @media (max-width: 999px) {
-  :root[data-clock='fill'] .panel {
+  :root[data-fill='on'] .panel {
     background: color-mix(in srgb, var(--bg) 80%, transparent);
   }
 }
