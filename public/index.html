@@ -103,13 +103,18 @@
         <aside id="personalPanel" class="panel panel-left hidden" aria-label="Your study stats">
           <div class="panel-head">
             <h2 class="panel-title">You</h2>
-            <select id="historyRange" class="range-select" aria-label="Time range">
-              <option value="week">Week</option>
-              <option value="month">Month</option>
-              <option value="halfyear">6 months</option>
-              <option value="year">Year</option>
-              <option value="all">All time</option>
-            </select>
+            <label class="select-wrap">
+              <select id="historyRange" class="range-select" aria-label="Time range">
+                <option value="week">Week</option>
+                <option value="month">Month</option>
+                <option value="halfyear">6 months</option>
+                <option value="year">Year</option>
+                <option value="all">All time</option>
+              </select>
+              <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </label>
           </div>
           <div id="personalSignedOut" class="panel-empty hidden">
             <p>Sign in to track your study time and streak.</p>
@@ -130,8 +135,10 @@
               </div>
               <div class="goal-bar" aria-hidden="true"><span id="goalFill"></span></div>
             </section>
-            <p id="historySummary" class="summary"></p>
-            <div id="historyChart" class="chart-wrap"></div>
+            <div class="history">
+              <p id="historySummary" class="summary"></p>
+              <div id="historyChart" class="chart-wrap"></div>
+            </div>
             <p id="historyError" class="msg error" role="alert"></p>
           </div>
         </aside>
@@ -146,18 +153,8 @@
             </div>
           </section>
 
-          <button
-            id="settingsToggle"
-            type="button"
-            class="drawer-toggle"
-            aria-controls="settingsDrawer"
-            aria-expanded="true"
-          >
-            <span>Settings</span>
-            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
-          </button>
-          <div id="settingsDrawer" class="drawer">
-            <section class="settings" aria-label="Timer settings">
+          <div id="settingsPane" class="pane open">
+            <section id="settingsContent" class="settings" aria-label="Timer settings">
               <div id="timerSettings" class="setting">
                 <div id="presetPills" class="chips"></div>
                 <form id="customForm" class="inline">
@@ -209,6 +206,9 @@
                 <button type="button" data-mode="pomodoro" aria-pressed="false">Pomodoro</button>
               </div>
             </section>
+            <button id="settingsReveal" type="button" class="pane-reveal">
+              Click to open settings
+            </button>
           </div>
         </main>
 
@@ -348,6 +348,10 @@
             <label class="switch">
               <input id="notifyToggle" type="checkbox" role="switch" />
               <span>Notifications</span>
+            </label>
+            <label class="switch">
+              <input id="hideSettingsToggle" type="checkbox" role="switch" checked />
+              <span>Hide timer settings</span>
             </label>
           </div>
           <label class="theme-row">

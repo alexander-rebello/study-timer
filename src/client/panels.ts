@@ -3,8 +3,8 @@ import { safeGet, safeSet, type KeyValueStore } from './storage.ts';
 
 export type Side = 'left' | 'right';
 
-/** Matches the opacity transition on .panel in styles.css. */
-const FADE_MS = 200;
+/** Matches the slide transition on .panel in styles.css. */
+const SLIDE_MS = 260;
 
 interface SideElements {
   panel: HTMLElement;
@@ -28,9 +28,9 @@ export class Panels {
   readonly #context: PanelContext;
   readonly #open: Record<Side, boolean> = { left: false, right: false };
   readonly #available: Record<Side, boolean> = { left: true, right: true };
-  /** What each panel currently shows, so a fade in progress still counts as its target state. */
+  /** What each panel currently shows, so a slide in progress still counts as its target state. */
   readonly #shown: Record<Side, boolean> = { left: false, right: false };
-  readonly #fades: Record<Side, number | null> = { left: null, right: null };
+  readonly #slides: Record<Side, number | null> = { left: null, right: null };
   readonly #opened: Record<Side, (() => void)[]> = { left: [], right: [] };
   readonly #closed: Record<Side, (() => void)[]> = { left: [], right: [] };
 
@@ -108,33 +108,33 @@ export class Panels {
     toggle.setAttribute('aria-pressed', String(open));
     if (open === this.#shown[side]) return;
     this.#shown[side] = open;
-    this.#fade(panel, side, open);
+    this.#slide(panel, side, open);
     const listeners = open ? this.#opened[side] : this.#closed[side];
     listeners.forEach((fn) => {
       fn();
     });
   }
 
-  /** Fades the panel instead of snapping it; `hidden` only lands once the fade-out is over. */
-  #fade(panel: HTMLElement, side: Side, open: boolean): void {
-    const pending = this.#fades[side];
+  /** Slides the panel to its own edge instead of snapping it; `hidden` only lands once it is out of sight. */
+  #slide(panel: HTMLElement, side: Side, open: boolean): void {
+    const pending = this.#slides[side];
     if (pending !== null) window.clearTimeout(pending);
-    this.#fades[side] = null;
+    this.#slides[side] = null;
     if (open) {
       if (panel.classList.contains('hidden')) {
         panel.classList.remove('hidden');
-        panel.classList.add('fade-out');
+        panel.classList.add('collapsed');
         // Force a style flush so the opacity change below runs as a transition.
         flushStyles(panel);
       }
-      panel.classList.remove('fade-out');
+      panel.classList.remove('collapsed');
       return;
     }
-    panel.classList.add('fade-out');
-    this.#fades[side] = window.setTimeout(() => {
+    panel.classList.add('collapsed');
+    this.#slides[side] = window.setTimeout(() => {
       panel.classList.add('hidden');
-      panel.classList.remove('fade-out');
-      this.#fades[side] = null;
-    }, FADE_MS);
+      panel.classList.remove('collapsed');
+      this.#slides[side] = null;
+    }, SLIDE_MS);
   }
 }

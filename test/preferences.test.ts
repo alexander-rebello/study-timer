@@ -44,6 +44,12 @@ describe('parseSettings', () => {
     assert.deepEqual(DEFAULT_SETTINGS.timerPresets, [30, 45, 60]);
   });
 
+  it('hides timer settings by default and reads an explicit choice', () => {
+    assert.equal(DEFAULT_SETTINGS.hideTimerSettings, true);
+    assert.equal(parseSettings({ hideTimerSettings: false }).hideTimerSettings, false);
+    assert.equal(parseSettings({ hideTimerSettings: 'no' }).hideTimerSettings, true);
+  });
+
   it('accepts every watch type', () => {
     for (const clock of CLOCK_STYLES) assert.equal(parseSettings({ clock }).clock, clock);
   });

@@ -37,6 +37,7 @@ const els = {
   goalInput: byId('goalInput', HTMLInputElement),
   soundToggle: byId('soundToggle', HTMLInputElement),
   notifyToggle: byId('notifyToggle', HTMLInputElement),
+  hideSettingsToggle: byId('hideSettingsToggle', HTMLInputElement),
   themeTabs: byId('themeTabs', HTMLDivElement),
   clockSelect: byId('clockSelect', HTMLSelectElement),
   paletteSwatches: byId('paletteSwatches', HTMLDivElement),
@@ -304,6 +305,7 @@ els.paletteSwatches.replaceChildren(
 
 function showSettings(settings: UserSettings): void {
   els.soundToggle.checked = settings.sound;
+  els.hideSettingsToggle.checked = settings.hideTimerSettings;
   els.clockSelect.value = settings.clock;
   els.paletteSwatches.querySelectorAll<HTMLButtonElement>('[data-palette]').forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.palette === settings.palette));
@@ -325,6 +327,11 @@ els.soundToggle.addEventListener('change', () => {
     alarm.unlock();
     alarm.chimeOnce();
   }
+});
+
+els.hideSettingsToggle.addEventListener('change', () => {
+  const hideTimerSettings = els.hideSettingsToggle.checked;
+  prefs.update((s) => ({ ...s, hideTimerSettings }));
 });
 
 els.clockSelect.addEventListener('change', () => {

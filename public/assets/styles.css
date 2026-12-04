@@ -620,12 +620,17 @@ option {
   gap: 12px;
   padding: 14px 16px;
   overflow: hidden;
-  transition: opacity 0.2s ease;
+  transition: transform 0.26s cubic-bezier(0.4, 0, 0.2, 1);
 }
-/* Set while a panel fades out; `hidden` follows once the transition is over. */
-.panel.fade-out {
-  opacity: 0;
+/* Set while a panel collapses towards its own edge; `hidden` follows once it is out of sight. */
+.panel.collapsed {
   pointer-events: none;
+}
+.panel-left.collapsed {
+  transform: translateX(-100%);
+}
+.panel-right.collapsed {
+  transform: translateX(100%);
 }
 .panel-left {
   grid-column: 1;
@@ -638,6 +643,32 @@ option {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+/* The chevron marks the label as a dropdown; clicks pass through it to the select. */
+.select-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.select-wrap .range-select {
+  padding-right: 18px;
+}
+.select-wrap .chevron {
+  position: absolute;
+  right: 2px;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.5;
+  pointer-events: none;
+}
+.select-wrap:hover .chevron,
+.select-wrap:focus-within .chevron {
+  opacity: 1;
 }
 /* A select dressed as a quiet label: present for those who look for it, invisible otherwise. */
 .range-select {
@@ -1005,8 +1036,8 @@ option {
 }
 @media (prefers-reduced-motion: reduce) {
   .panel,
-  .drawer,
-  .drawer-toggle .ico,
+  .pane .settings,
+  .pane-reveal,
   .seg.slider.ready::before,
   .ring-arc,
   .clock .tank-level {
@@ -1029,47 +1060,52 @@ option {
   min-height: 52px;
   width: 140px;
 }
-.drawer-toggle {
-  align-self: center;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  color: var(--muted);
-  font: 600 11px var(--mono);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-.drawer-toggle:hover {
-  color: var(--text);
-}
-.drawer-toggle .ico {
-  width: 16px;
-  height: 16px;
-  transition: transform 0.26s ease;
-}
-.drawer-toggle.closed .ico {
-  transform: rotate(180deg);
-}
-/* Height animates through the grid track, so the content never needs a measured height. */
-.drawer {
-  display: grid;
-  grid-template-rows: 1fr;
-  transition:
-    grid-template-rows 0.28s ease,
-    opacity 0.2s ease;
-}
-.drawer > .settings {
-  min-height: 0;
+/* The pane keeps its full height whatever it shows, so the timer never jumps. Its content slides
+   down out of sight while a timer runs, peeks up to half height on hover, and opens on click. */
+.pane {
+  position: relative;
   overflow: hidden;
 }
-.drawer.closed {
-  grid-template-rows: 0fr;
+.pane .settings {
+  transition:
+    transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    filter 0.3s ease,
+    opacity 0.3s ease;
+}
+.pane.closed .settings {
+  transform: translateY(100%);
+}
+.pane.peek .settings {
+  transform: translateY(50%);
+  filter: blur(4px);
+  opacity: 0.6;
+}
+.pane-reveal {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 50%;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: 600 12px var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-shadow: 0 0 10px var(--bg);
+  cursor: pointer;
   opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.pane.closed .pane-reveal,
+.pane.peek .pane-reveal {
+  display: flex;
+}
+.pane.peek .pane-reveal {
+  opacity: 1;
 }
 .settings {
   display: flex;
@@ -1078,12 +1114,8 @@ option {
   width: 100%;
   max-width: 440px;
   margin: 0 auto;
-  /* Side padding keeps focus rings from being clipped by the drawer's overflow. */
+  /* Side padding keeps focus rings from being clipped by the pane's overflow. */
   padding: 6px 3px 3px;
-}
-.drawer.closed > .settings {
-  padding-top: 0;
-  padding-bottom: 0;
 }
 .setting {
   display: flex;
@@ -1146,6 +1178,14 @@ option {
 .streak.active .flame {
   fill: currentColor;
   fill-opacity: 0.3;
+}
+.history {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
 }
 .summary {
   min-width: 0;
@@ -1645,8 +1685,7 @@ option {
   .page-timer .bar-side:not(.end),
   .page-timer .bar-mid,
   .page-timer .bar .icon-btn,
-  .drawer,
-  .drawer-toggle,
+  .pane,
   .panel,
   .notice {
     display: none !important;

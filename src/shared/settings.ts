@@ -27,6 +27,8 @@ export interface PomodoroPreset {
 
 export interface UserSettings {
   sound: boolean;
+  /** Tucks the timer settings away while a timer runs. */
+  hideTimerSettings: boolean;
   theme: ThemeChoice;
   clock: ClockStyle;
   palette: PaletteId;
@@ -43,6 +45,7 @@ export const MAX_BREAK_MIN = 60;
 
 export const DEFAULT_SETTINGS: Readonly<UserSettings> = {
   sound: true,
+  hideTimerSettings: true,
   theme: 'system',
   clock: 'led',
   palette: 'amber',
@@ -92,6 +95,10 @@ export function parseSettings(raw: unknown): UserSettings {
   const o = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
   return {
     sound: typeof o.sound === 'boolean' ? o.sound : DEFAULT_SETTINGS.sound,
+    hideTimerSettings:
+      typeof o.hideTimerSettings === 'boolean'
+        ? o.hideTimerSettings
+        : DEFAULT_SETTINGS.hideTimerSettings,
     theme: oneOf(o.theme, THEMES, DEFAULT_SETTINGS.theme),
     clock: oneOf(o.clock, CLOCK_STYLES, DEFAULT_SETTINGS.clock),
     palette: oneOf(o.palette, PALETTES, DEFAULT_SETTINGS.palette),

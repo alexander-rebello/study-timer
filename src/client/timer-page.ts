@@ -18,6 +18,7 @@ import { byId, initSegmented, show } from './dom.ts';
 import { Notice } from './notice.ts';
 import { createClock, type Readout } from './clock.ts';
 import { Panels } from './panels.ts';
+import { SettingsPane } from './settings-pane-ui.ts';
 import { LAST_PATH_KEY } from './last-path.ts';
 import { formatTime } from './format.ts';
 import { createFriendButtons } from './friend-ui.ts';
@@ -56,8 +57,9 @@ const els = {
   primaryBtn: byId('primaryBtn', HTMLButtonElement),
   resetBtn: byId('resetBtn', HTMLButtonElement),
   modeTabs: byId('modeTabs', HTMLDivElement),
-  settingsDrawer: byId('settingsDrawer', HTMLDivElement),
-  settingsToggle: byId('settingsToggle', HTMLButtonElement),
+  settingsPane: byId('settingsPane', HTMLDivElement),
+  settingsContent: byId('settingsContent', HTMLElement),
+  settingsReveal: byId('settingsReveal', HTMLButtonElement),
   timerSettings: byId('timerSettings', HTMLDivElement),
   pomodoroSettings: byId('pomodoroSettings', HTMLDivElement),
   presetPills: byId('presetPills', HTMLDivElement),
@@ -77,6 +79,7 @@ const roomName = target === null ? 'Personal' : `/${target}`;
 safeSet(sessionStorage, LAST_PATH_KEY, location.pathname);
 
 const alarm = new Alarm();
+const settingsPane = new SettingsPane(els.settingsPane, els.settingsContent, els.settingsReveal);
 const notice = new Notice(els.notice);
 const session = new Session();
 const friends = new FriendsModel();
@@ -147,7 +150,7 @@ function tick(): void {
     if (rem > 0) sawRunning = true;
     else if (!finished) {
       finished = true;
-      setDrawer(true);
+      settingsPane.dispatch({ type: 'stopped' });
       if (sawRunning) {
         alarm.start();
         notify('Study Timer Done', `${roomName} timer finished.`);
@@ -209,17 +212,6 @@ function renderMode(): void {
   });
 }
 
-/** The settings drawer is open while nothing is running, and tucks away once a timer starts. */
-function setDrawer(open: boolean): void {
-  els.settingsDrawer.classList.toggle('closed', !open);
-  els.settingsDrawer.inert = !open;
-  els.settingsToggle.classList.toggle('closed', !open);
-  els.settingsToggle.setAttribute('aria-expanded', String(open));
-}
-els.settingsToggle.addEventListener('click', () => {
-  setDrawer(els.settingsDrawer.classList.contains('closed'));
-});
-
 function showError(message: string | null): void {
   notice.error(message);
 }
@@ -257,8 +249,10 @@ const presence = initPresence(target !== null, friendButton, () => session.user?
 friends.onChange(presence.refresh);
 session.onChange(presence.refresh);
 
+let snapshotSeen = false;
 function applySnapshot(next: RoomSnapshot): void {
   const previous = room;
+  const restarted = finished;
   clockOffset = next.serverNow - Date.now();
   room = next;
   finished = false;
@@ -273,7 +267,14 @@ function applySnapshot(next: RoomSnapshot): void {
   }
   if (next.mode === 'timer') lastTimerMs = next.durationMs;
   renderMode();
-  if (previous.status !== next.status) setDrawer(next.status === 'idle');
+  if (!snapshotSeen) {
+    snapshotSeen = true;
+    settingsPane.dispatch({ type: 'init', running: next.status !== 'idle' });
+  } else if (next.status === 'running' && (previous.status !== 'running' || restarted)) {
+    settingsPane.dispatch({ type: 'started' });
+  } else if (next.status === 'idle' && previous.status !== 'idle') {
+    settingsPane.dispatch({ type: 'stopped' });
+  }
   renderPills();
   pomodoro.render(next, prefs.value.pomodoroPresets);
   tick();
@@ -363,6 +364,7 @@ function applySettings(settings: UserSettings): void {
   applyAppearance(settings);
   setClockStyle(settings.clock);
   alarm.enabled = settings.sound;
+  settingsPane.enabled = settings.hideTimerSettings;
   renderPills();
   pomodoro.render(room, settings.pomodoroPresets);
   tick();
