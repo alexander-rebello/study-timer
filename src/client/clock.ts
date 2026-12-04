@@ -13,6 +13,8 @@ import { SegmentClock } from './segment-clock.ts';
  */
 export interface Readout {
   set: (text: string, remaining: number) => void;
+  /** Removes anything the face put outside its container. */
+  destroy?: () => void;
 }
 
 export function createClock(style: ClockStyle, container: HTMLElement): Readout {

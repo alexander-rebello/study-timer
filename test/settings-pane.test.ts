@@ -24,6 +24,11 @@ describe('settings pane', () => {
     assert.equal(run('open', { type: 'leave' }), 'open');
   });
 
+  it('can be hidden by hand at any time', () => {
+    assert.equal(run('open', { type: 'close' }), 'closed');
+    assert.equal(run('open', { type: 'started' }, { type: 'open' }, { type: 'close' }), 'closed');
+  });
+
   it('stays open after a click until the timer starts again', () => {
     const opened = run('closed', { type: 'hover' }, { type: 'open' }, { type: 'leave' });
     assert.equal(opened, 'open');

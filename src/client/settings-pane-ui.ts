@@ -7,7 +7,12 @@ export class SettingsPane {
   #state: PaneState = 'open';
   #enabled = true;
 
-  constructor(pane: HTMLElement, content: HTMLElement, reveal: HTMLButtonElement) {
+  constructor(
+    pane: HTMLElement,
+    content: HTMLElement,
+    reveal: HTMLButtonElement,
+    hide: HTMLButtonElement,
+  ) {
     this.#pane = pane;
     this.#content = content;
     reveal.addEventListener('pointerenter', () => {
@@ -24,6 +29,9 @@ export class SettingsPane {
     });
     reveal.addEventListener('click', () => {
       this.dispatch({ type: 'open' });
+    });
+    hide.addEventListener('click', () => {
+      this.dispatch({ type: 'close' });
     });
     this.#render();
   }
@@ -44,6 +52,7 @@ export class SettingsPane {
     for (const name of ['open', 'peek', 'closed'] as const) {
       this.#pane.classList.toggle(name, view === name);
     }
+    this.#pane.classList.toggle('pinned', !this.#enabled);
     this.#content.inert = view !== 'open';
   }
 }

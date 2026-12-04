@@ -7,7 +7,8 @@ export type PaneEvent =
   | { type: 'stopped' }
   | { type: 'hover' }
   | { type: 'leave' }
-  | { type: 'open' };
+  | { type: 'open' }
+  | { type: 'close' };
 
 /**
  * Settings are open until a timer starts, then closed. Hovering the closed pane peeks at half
@@ -22,6 +23,8 @@ export function nextPaneState(state: PaneState, event: PaneEvent): PaneState {
     case 'stopped':
     case 'open':
       return 'open';
+    case 'close':
+      return 'closed';
     case 'hover':
       return state === 'closed' ? 'peek' : state;
     case 'leave':

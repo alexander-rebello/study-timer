@@ -853,7 +853,7 @@ option {
   }
 }
 
-/* Ring, tank and dots are SVG and inherit the sizing above; flip and minimal are plain DOM and
+/* Ring and dots are SVG and inherit the sizing above; flip and minimal are plain DOM and
    size themselves from the clock's width. */
 .ring-track {
   fill: none;
@@ -869,20 +869,23 @@ option {
     stroke-dashoffset 0.25s linear,
     opacity 0.2s ease;
 }
-.ring-text,
-.tank-text {
+.ring-text {
   fill: var(--digit);
   font-family: var(--mono);
   font-weight: 700;
 }
-.clock .tank-wall {
-  fill: var(--panel);
-  stroke: var(--line);
-  stroke-width: 2;
+/* Sits behind the whole page, so the fill face drains the website background itself. */
+.fill-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
 }
-.clock .tank-level {
-  fill: var(--digit);
-  opacity: 0.28;
+.fill-level {
+  position: absolute;
+  inset: 0;
+  opacity: 0.22;
   transition: transform 0.25s linear;
 }
 .dots circle {
@@ -893,6 +896,7 @@ option {
   opacity: 1;
 }
 .clock[data-style='minimal'],
+.clock[data-style='fill'],
 .clock[data-style='flip'] {
   container-type: inline-size;
 }
@@ -1040,7 +1044,7 @@ option {
   .pane-reveal,
   .seg.slider.ready::before,
   .ring-arc,
-  .clock .tank-level {
+  .fill-level {
     transition: none;
   }
 }
@@ -1079,6 +1083,24 @@ option {
   transform: translateY(50%);
   filter: blur(4px);
   opacity: 0.6;
+}
+/* Quiet text under the mode switch; shown whenever the pane is open and hiding is enabled. */
+.pane-hide {
+  align-self: center;
+  padding: 4px 10px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: 600 11px var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.pane-hide:hover {
+  color: var(--text);
+}
+.pane.pinned .pane-hide {
+  display: none;
 }
 .pane-reveal {
   position: absolute;

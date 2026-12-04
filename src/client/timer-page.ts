@@ -60,6 +60,7 @@ const els = {
   settingsPane: byId('settingsPane', HTMLDivElement),
   settingsContent: byId('settingsContent', HTMLElement),
   settingsReveal: byId('settingsReveal', HTMLButtonElement),
+  settingsHide: byId('settingsHide', HTMLButtonElement),
   timerSettings: byId('timerSettings', HTMLDivElement),
   pomodoroSettings: byId('pomodoroSettings', HTMLDivElement),
   presetPills: byId('presetPills', HTMLDivElement),
@@ -79,7 +80,12 @@ const roomName = target === null ? 'Personal' : `/${target}`;
 safeSet(sessionStorage, LAST_PATH_KEY, location.pathname);
 
 const alarm = new Alarm();
-const settingsPane = new SettingsPane(els.settingsPane, els.settingsContent, els.settingsReveal);
+const settingsPane = new SettingsPane(
+  els.settingsPane,
+  els.settingsContent,
+  els.settingsReveal,
+  els.settingsHide,
+);
 const notice = new Notice(els.notice);
 const session = new Session();
 const friends = new FriendsModel();
@@ -94,6 +100,7 @@ function setClockStyle(style: UserSettings['clock']): void {
   if (style === clockStyle) return;
   clockStyle = style;
   els.display.dataset.style = style;
+  clock.destroy?.();
   clock = createClock(style, els.display);
 }
 
