@@ -18,6 +18,23 @@ export function formatDuration(ms: number): string {
   return h > 0 ? `${String(h)}h ${String(m).padStart(2, '0')}m` : `${String(m)}m`;
 }
 
+/**
+ * Every how many columns the chart names one, so labels never collide. The chart anchors the
+ * count on the newest column, so "today" is always labelled.
+ */
+export function labelStride(granularity: Granularity, count: number): number {
+  switch (granularity) {
+    case 'day':
+      return count <= 7 ? 2 : 6;
+    case 'week':
+      return 5;
+    case 'month':
+      return count <= 12 ? 1 : 3;
+    case 'year':
+      return 1;
+  }
+}
+
 /** Axis label for a history bucket key (see HistoryBucket.key). */
 export function bucketLabel(key: string, granularity: Granularity, locale?: string): string {
   const [y = 1970, m = 1, d = 1] = key.split('-').map(Number);

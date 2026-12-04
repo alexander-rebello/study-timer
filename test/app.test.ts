@@ -398,15 +398,17 @@ describe('study history and leaderboard', () => {
   });
 
   it('shows each person their own history, split by day', async () => {
-    const res = await ada.fetch('/api/history?granularity=day&tz=UTC');
+    const res = await ada.fetch('/api/history?range=month&tz=UTC');
     const history = (await res.json()) as HistoryResponse;
-    assert.equal(history.buckets.length, 14);
+    assert.equal(history.range, 'month');
+    assert.equal(history.granularity, 'day');
+    assert.equal(history.buckets.length, 30);
     assert.equal(history.buckets.at(-1)?.key, '2026-03-04');
     assert.equal(history.buckets.at(-1)?.ms, 10 * MIN);
     assert.equal(history.totalMs, 10 * MIN);
 
     const bobs = (await (
-      await bob.fetch('/api/history?granularity=year&tz=UTC')
+      await bob.fetch('/api/history?range=all&tz=UTC')
     ).json()) as HistoryResponse;
     assert.equal(bobs.buckets.at(-1)?.ms, 4 * MIN);
   });
@@ -422,7 +424,7 @@ describe('study history and leaderboard', () => {
     stream.close();
 
     const history = (await (
-      await ada.fetch('/api/history?granularity=day&tz=UTC')
+      await ada.fetch('/api/history?range=month&tz=UTC')
     ).json()) as HistoryResponse;
     assert.equal(history.totalMs, 13 * MIN);
     const board = (await (
@@ -473,8 +475,8 @@ describe('study history and leaderboard', () => {
   });
 
   it('requires sign-in for history and validates parameters', async () => {
-    assert.equal((await guest.fetch('/api/history?granularity=day&tz=UTC')).status, 401);
-    assert.equal((await ada.fetch('/api/history?granularity=hour&tz=UTC')).status, 400);
+    assert.equal((await guest.fetch('/api/history?range=month&tz=UTC')).status, 401);
+    assert.equal((await ada.fetch('/api/history?range=hour&tz=UTC')).status, 400);
     assert.equal((await ada.fetch('/api/history?granularity=day&tz=Nope/Zone')).status, 400);
     assert.equal((await guest.fetch('/api/leaderboard/study?period=decade&tz=UTC')).status, 400);
     assert.equal((await guest.fetch('/api/leaderboard/study?period=day&tz=Nope/Zone')).status, 400);

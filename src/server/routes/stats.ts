@@ -1,8 +1,8 @@
 import {
-  GRANULARITIES,
+  HISTORY_RANGES,
   LEADERBOARD_PERIODS,
   LEADERBOARD_SCOPES,
-  type Granularity,
+  type HistoryRange,
   type GoalResponse,
   type HistoryResponse,
   type LeaderboardPeriod,
@@ -15,6 +15,7 @@ import {
   buildHistory,
   dailyTotals,
   dayKeyOf,
+  historyPlan,
   historyRangeStart,
   isValidTimeZone,
   periodStart,
@@ -41,19 +42,16 @@ export function statsRoutes(d: RouteDeps): Route[] {
   return [
     route('GET', /^\/api\/history$/, ({ req, res, query, now }) => {
       const user = d.sessions.require(req);
-      const granularity: Granularity = oneOf(
-        query.get('granularity'),
-        GRANULARITIES,
-        'granularity',
-      );
+      const range: HistoryRange = oneOf(query.get('range'), HISTORY_RANGES, 'range');
       const timeZone = timeZoneParam(query);
 
       d.flushIfStale(now);
-      const rangeStart = historyRangeStart(now, granularity, timeZone);
-      const segments = d.study.segmentsSince(user.id, rangeStart);
-      const buckets = buildHistory(segments, granularity, timeZone, now);
+      const plan = historyPlan(range, now, timeZone, d.study.firstStartMs(user.id));
+      const segments = d.study.segmentsSince(user.id, historyRangeStart(now, plan, timeZone));
+      const buckets = buildHistory(segments, plan, timeZone, now);
       const body: HistoryResponse = {
-        granularity,
+        range,
+        granularity: plan.granularity,
         buckets,
         totalMs: buckets.reduce((sum, b) => sum + b.ms, 0),
       };
@@ -77,6 +75,7 @@ export function statsRoutes(d: RouteDeps): Route[] {
         goalMinutes: user.dailyGoalMin,
         todayMs: totals.get(today) ?? 0,
         currentStreak: streak.current,
+        streakActive: (totals.get(today) ?? 0) >= threshold,
         bestStreak: streak.best,
       };
       sendJson(res, 200, body);

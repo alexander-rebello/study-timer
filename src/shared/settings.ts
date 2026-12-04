@@ -2,7 +2,7 @@ export const THEMES = ['system', 'light', 'dark'] as const;
 export type ThemeChoice = (typeof THEMES)[number];
 
 /** How the countdown is drawn: a segmented digital display, or an analog watch face. */
-export const CLOCK_STYLES = ['led', 'analog'] as const;
+export const CLOCK_STYLES = ['led', 'analog', 'ring', 'flip', 'minimal', 'fill', 'dots'] as const;
 export type ClockStyle = (typeof CLOCK_STYLES)[number];
 
 /** Each palette defines an accent for both the dark and the light theme. */

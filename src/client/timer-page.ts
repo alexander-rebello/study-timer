@@ -16,8 +16,7 @@ import { newRoomSlug, RoomStream, saveSettings, sendAction, type RoomTarget } fr
 import { Alarm } from './audio.ts';
 import { byId, initSegmented, show } from './dom.ts';
 import { Notice } from './notice.ts';
-import { AnalogClock } from './analog-clock.ts';
-import { SegmentClock } from './segment-clock.ts';
+import { createClock, type Readout } from './clock.ts';
 import { Panels } from './panels.ts';
 import { LAST_PATH_KEY } from './last-path.ts';
 import { formatTime } from './format.ts';
@@ -57,6 +56,8 @@ const els = {
   primaryBtn: byId('primaryBtn', HTMLButtonElement),
   resetBtn: byId('resetBtn', HTMLButtonElement),
   modeTabs: byId('modeTabs', HTMLDivElement),
+  settingsDrawer: byId('settingsDrawer', HTMLDivElement),
+  settingsToggle: byId('settingsToggle', HTMLButtonElement),
   timerSettings: byId('timerSettings', HTMLDivElement),
   pomodoroSettings: byId('pomodoroSettings', HTMLDivElement),
   presetPills: byId('presetPills', HTMLDivElement),
@@ -83,17 +84,14 @@ const prefs = new Preferences(localStorage, saveSettings, (message) => {
   notice.error(message);
 });
 
-interface Readout {
-  set: (text: string) => void;
-}
-let clock: Readout = new SegmentClock(els.display);
+let clock: Readout = createClock('led', els.display);
 let clockStyle: string | null = null;
 /** Redraws the display with the chosen watch type; the next tick fills in the time. */
 function setClockStyle(style: UserSettings['clock']): void {
   if (style === clockStyle) return;
   clockStyle = style;
   els.display.dataset.style = style;
-  clock = style === 'analog' ? new AnalogClock(els.display) : new SegmentClock(els.display);
+  clock = createClock(style, els.display);
 }
 
 let room: RoomSnapshot = {
@@ -149,6 +147,7 @@ function tick(): void {
     if (rem > 0) sawRunning = true;
     else if (!finished) {
       finished = true;
+      setDrawer(true);
       if (sawRunning) {
         alarm.start();
         notify('Study Timer Done', `${roomName} timer finished.`);
@@ -166,14 +165,14 @@ function render(rem: number): void {
   els.phaseLabel.textContent = finished ? 'Session complete' : (label ?? '');
 
   if (finished) {
-    clock.set('00:00');
+    clock.set('00:00', 0);
     els.primaryBtn.textContent = `Again · ${String(Math.round(room.durationMs / MS_PER_MIN))}m`;
     document.title = `Done! · ${roomName}`;
     return;
   }
 
   const formatted = formatTime(rem);
-  clock.set(formatted);
+  clock.set(formatted, room.durationMs > 0 ? rem / room.durationMs : 0);
   document.title = `${formatted} · ${label === null ? '' : `${label} · `}${roomName}`;
   els.primaryBtn.textContent =
     room.status === 'running' ? 'Pause' : room.status === 'paused' ? 'Resume' : 'Start';
@@ -209,6 +208,17 @@ function renderMode(): void {
     b.setAttribute('aria-pressed', String(b.dataset.mode === room.mode));
   });
 }
+
+/** The settings drawer is open while nothing is running, and tucks away once a timer starts. */
+function setDrawer(open: boolean): void {
+  els.settingsDrawer.classList.toggle('closed', !open);
+  els.settingsDrawer.inert = !open;
+  els.settingsToggle.classList.toggle('closed', !open);
+  els.settingsToggle.setAttribute('aria-expanded', String(open));
+}
+els.settingsToggle.addEventListener('click', () => {
+  setDrawer(els.settingsDrawer.classList.contains('closed'));
+});
 
 function showError(message: string | null): void {
   notice.error(message);
@@ -263,9 +273,14 @@ function applySnapshot(next: RoomSnapshot): void {
   }
   if (next.mode === 'timer') lastTimerMs = next.durationMs;
   renderMode();
+  if (previous.status !== next.status) setDrawer(next.status === 'idle');
   renderPills();
   pomodoro.render(next, prefs.value.pomodoroPresets);
   tick();
+  // Enabled only after the first snapshot so a saved Pomodoro room does not slide in on load.
+  requestAnimationFrame(() => {
+    els.modeTabs.classList.add('ready');
+  });
   notice.hint(
     room.status === 'running' && !alarm.unlocked ? 'Tap anywhere to enable the alarm' : null,
   );

@@ -18,6 +18,11 @@ export function setNotifyEnabled(store: KeyValueStore, enabled: boolean): void {
 export const CLOCK_LABELS: Readonly<Record<ClockStyle, string>> = {
   led: 'Digital',
   analog: 'Analog',
+  ring: 'Ring',
+  flip: 'Flip',
+  minimal: 'Minimal',
+  fill: 'Fill',
+  dots: 'Dots',
 };
 
 export const PALETTE_LABELS: Readonly<Record<PaletteId, string>> = {

@@ -14,6 +14,8 @@ export interface GoalResponse {
   todayMs: number;
   /** Consecutive days reaching the goal (any studied time if no goal is set), still alive if yesterday counts. */
   currentStreak: number;
+  /** True when today already counts toward the streak; false when it is only waiting on today. */
+  streakActive: boolean;
   bestStreak: number;
 }
 
@@ -28,12 +30,21 @@ export interface MeResponse {
 export const GRANULARITIES = ['day', 'week', 'month', 'year'] as const;
 export type Granularity = (typeof GRANULARITIES)[number];
 
-/** How many buckets the history overview shows per granularity, ending at the current one. */
-export const HISTORY_BUCKET_COUNT: Readonly<Record<Granularity, number>> = {
-  day: 14,
-  week: 12,
-  month: 12,
-  year: 5,
+export const HISTORY_RANGES = ['week', 'month', 'halfyear', 'year', 'all'] as const;
+export type HistoryRange = (typeof HISTORY_RANGES)[number];
+
+/** Bucket size and how many buckets a history range shows, ending with the current one. */
+export interface HistoryPlan {
+  granularity: Granularity;
+  count: number;
+}
+
+/** Ranges with a fixed window. "all" depends on when the person first studied. */
+export const FIXED_HISTORY_PLANS: Readonly<Record<Exclude<HistoryRange, 'all'>, HistoryPlan>> = {
+  week: { granularity: 'day', count: 7 },
+  month: { granularity: 'day', count: 30 },
+  halfyear: { granularity: 'week', count: 26 },
+  year: { granularity: 'month', count: 12 },
 };
 
 export interface HistoryBucket {
@@ -43,6 +54,7 @@ export interface HistoryBucket {
 }
 
 export interface HistoryResponse {
+  range: HistoryRange;
   granularity: Granularity;
   buckets: HistoryBucket[];
   totalMs: number;

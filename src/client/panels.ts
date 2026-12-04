@@ -1,6 +1,10 @@
+import { flushStyles } from './dom.ts';
 import { safeGet, safeSet, type KeyValueStore } from './storage.ts';
 
 export type Side = 'left' | 'right';
+
+/** Matches the opacity transition on .panel in styles.css. */
+const FADE_MS = 200;
 
 interface SideElements {
   panel: HTMLElement;
@@ -24,6 +28,9 @@ export class Panels {
   readonly #context: PanelContext;
   readonly #open: Record<Side, boolean> = { left: false, right: false };
   readonly #available: Record<Side, boolean> = { left: true, right: true };
+  /** What each panel currently shows, so a fade in progress still counts as its target state. */
+  readonly #shown: Record<Side, boolean> = { left: false, right: false };
+  readonly #fades: Record<Side, number | null> = { left: null, right: null };
   readonly #opened: Record<Side, (() => void)[]> = { left: [], right: [] };
   readonly #closed: Record<Side, (() => void)[]> = { left: [], right: [] };
 
@@ -98,16 +105,36 @@ export class Panels {
   #render(side: Side): void {
     const { panel, toggle } = this.#sides[side];
     const open = this.isOpen(side);
-    const was = !panel.classList.contains('hidden');
-    panel.classList.toggle('hidden', !open);
     toggle.setAttribute('aria-pressed', String(open));
-    if (open && !was)
-      this.#opened[side].forEach((fn) => {
-        fn();
-      });
-    if (!open && was)
-      this.#closed[side].forEach((fn) => {
-        fn();
-      });
+    if (open === this.#shown[side]) return;
+    this.#shown[side] = open;
+    this.#fade(panel, side, open);
+    const listeners = open ? this.#opened[side] : this.#closed[side];
+    listeners.forEach((fn) => {
+      fn();
+    });
+  }
+
+  /** Fades the panel instead of snapping it; `hidden` only lands once the fade-out is over. */
+  #fade(panel: HTMLElement, side: Side, open: boolean): void {
+    const pending = this.#fades[side];
+    if (pending !== null) window.clearTimeout(pending);
+    this.#fades[side] = null;
+    if (open) {
+      if (panel.classList.contains('hidden')) {
+        panel.classList.remove('hidden');
+        panel.classList.add('fade-out');
+        // Force a style flush so the opacity change below runs as a transition.
+        flushStyles(panel);
+      }
+      panel.classList.remove('fade-out');
+      return;
+    }
+    panel.classList.add('fade-out');
+    this.#fades[side] = window.setTimeout(() => {
+      panel.classList.add('hidden');
+      panel.classList.remove('fade-out');
+      this.#fades[side] = null;
+    }, FADE_MS);
   }
 }

@@ -1,4 +1,4 @@
-import { GRANULARITIES, type Granularity } from '../shared/api.ts';
+import { HISTORY_RANGES, type HistoryRange } from '../shared/api.ts';
 import { fetchHistory } from './api.ts';
 import { renderHistoryChart } from './chart.ts';
 import { byId } from './dom.ts';
@@ -6,32 +6,33 @@ import { formatDuration } from './format.ts';
 import type { Panels } from './panels.ts';
 import type { Session } from './session.ts';
 
-const SUMMARY_LABEL: Record<Granularity, string> = {
-  day: '14 days',
-  week: '12 weeks',
-  month: '12 months',
-  year: '5 years',
+const SUMMARY_LABEL: Readonly<Record<HistoryRange, string>> = {
+  week: '7 days',
+  month: '30 days',
+  halfyear: '6 months',
+  year: '12 months',
+  all: 'all time',
 };
 
-/** Personal study history with a day/week/month/year overview. */
+/** Personal study history over the last week, month, half year, year, or everything. */
 export function initHistory(session: Session, panels: Panels): void {
-  const range = byId('historyRange', HTMLSelectElement);
+  const rangeSelect = byId('historyRange', HTMLSelectElement);
   const summary = byId('historySummary', HTMLParagraphElement);
   const chart = byId('historyChart', HTMLDivElement);
   const error = byId('historyError', HTMLParagraphElement);
 
-  let granularity: Granularity = 'day';
+  let range: HistoryRange = 'week';
   let latest: Awaited<ReturnType<typeof fetchHistory>> | null = null;
   let requestId = 0;
 
   function load(): void {
     const id = ++requestId;
     error.textContent = '';
-    fetchHistory(granularity)
+    fetchHistory(range)
       .then((data) => {
         if (id !== requestId) return;
         latest = data;
-        summary.textContent = `${formatDuration(data.totalMs)} · ${SUMMARY_LABEL[data.granularity]}`;
+        summary.textContent = `${formatDuration(data.totalMs)} · ${SUMMARY_LABEL[data.range]}`;
         renderHistoryChart(chart, data);
       })
       .catch((err: unknown) => {
@@ -44,10 +45,10 @@ export function initHistory(session: Session, panels: Panels): void {
   };
   session.onChange(refresh);
 
-  range.addEventListener('change', () => {
-    const value = GRANULARITIES.find((g) => g === range.value);
+  rangeSelect.addEventListener('change', () => {
+    const value = HISTORY_RANGES.find((r) => r === rangeSelect.value);
     if (value === undefined) return;
-    granularity = value;
+    range = value;
     load();
   });
   window.addEventListener('resize', () => {

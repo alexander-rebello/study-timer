@@ -34,6 +34,7 @@
   --danger: #ff6f5e;
   --ok: #5bd38a;
   --break: var(--break-dark);
+  --flame: #ff8a2a;
   --ui: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --row: 40px;
@@ -213,6 +214,7 @@
   --danger: #c0352a;
   --ok: #1f8a4c;
   --break: var(--break-light);
+  --flame: #d9560a;
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme='dark']) {
@@ -230,6 +232,7 @@
     --danger: #c0352a;
     --ok: #1f8a4c;
     --break: var(--break-light);
+    --flame: #d9560a;
   }
 }
 
@@ -501,6 +504,33 @@ input::placeholder {
   background: var(--line);
   color: var(--accent);
 }
+/* Two-way switch whose pill slides between the buttons. */
+.seg.slider {
+  position: relative;
+}
+.seg.slider::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / 2);
+  border-radius: 9px;
+  background: var(--line);
+}
+.seg.slider.ready::before {
+  transition: transform 0.26s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.seg.slider button {
+  position: relative;
+  transition: color 0.2s ease;
+}
+.seg.slider button[aria-pressed='true'] {
+  background: none;
+}
+.seg.slider:has(button:nth-child(2)[aria-pressed='true'])::before {
+  transform: translateX(100%);
+}
 option {
   background: var(--panel);
   color: var(--text);
@@ -590,6 +620,12 @@ option {
   gap: 12px;
   padding: 14px 16px;
   overflow: hidden;
+  transition: opacity 0.2s ease;
+}
+/* Set while a panel fades out; `hidden` follows once the transition is over. */
+.panel.fade-out {
+  opacity: 0;
+  pointer-events: none;
 }
 .panel-left {
   grid-column: 1;
@@ -772,7 +808,7 @@ option {
 .clock:not(.running) svg {
   filter: none;
 }
-.clock.finished svg {
+.clock.finished > * {
   animation: pulse 1s steps(1) infinite;
 }
 @keyframes pulse {
@@ -781,8 +817,207 @@ option {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .clock.finished svg {
+  .clock.finished > * {
     animation: none;
+  }
+}
+
+/* Ring, tank and dots are SVG and inherit the sizing above; flip and minimal are plain DOM and
+   size themselves from the clock's width. */
+.ring-track {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 8;
+}
+.ring-arc {
+  fill: none;
+  stroke: var(--digit);
+  stroke-width: 8;
+  stroke-linecap: round;
+  transition:
+    stroke-dashoffset 0.25s linear,
+    opacity 0.2s ease;
+}
+.ring-text,
+.tank-text {
+  fill: var(--digit);
+  font-family: var(--mono);
+  font-weight: 700;
+}
+.clock .tank-wall {
+  fill: var(--panel);
+  stroke: var(--line);
+  stroke-width: 2;
+}
+.clock .tank-level {
+  fill: var(--digit);
+  opacity: 0.28;
+  transition: transform 0.25s linear;
+}
+.dots circle {
+  fill: var(--digit);
+  opacity: var(--ghost);
+}
+.dots circle.on {
+  opacity: 1;
+}
+.clock[data-style='minimal'],
+.clock[data-style='flip'] {
+  container-type: inline-size;
+}
+.minimal {
+  color: var(--digit);
+  font: 300 min(30cqw, 34dvh) / 1 var(--ui);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 24px var(--glow);
+}
+.minimal.long {
+  font-size: min(21cqw, 34dvh);
+}
+.clock:not(.running) .minimal {
+  text-shadow: none;
+}
+.flip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.06em;
+  font: 700 min(27cqw, 32dvh) / 1 var(--mono);
+}
+.flip.long {
+  font-size: min(18cqw, 32dvh);
+}
+.flip-digit {
+  position: relative;
+  width: 0.62em;
+  height: 1em;
+  perspective: 5em;
+  border-radius: 0.09em;
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--digit);
+}
+.flip-colon {
+  position: relative;
+  width: 0.32em;
+  height: 1em;
+}
+.flip-colon::before,
+.flip-colon::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 0.1em;
+  height: 0.1em;
+  margin-left: -0.05em;
+  border-radius: 50%;
+  background: var(--digit);
+}
+.flip-colon::before {
+  top: 33%;
+}
+.flip-colon::after {
+  top: 60%;
+}
+.flip-half {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  overflow: hidden;
+  background: var(--panel);
+}
+.flip-top,
+.flip-fold-top {
+  top: 0;
+  border-radius: 0.09em 0.09em 0 0;
+}
+.flip-bottom,
+.flip-fold-bottom {
+  bottom: 0;
+  border-radius: 0 0 0.09em 0.09em;
+}
+.flip-half span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 200%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.flip-top span,
+.flip-fold-top span {
+  top: 0;
+}
+.flip-bottom span,
+.flip-fold-bottom span {
+  top: -100%;
+}
+.flip-digit::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--bg);
+  z-index: 3;
+}
+.flip-fold-top,
+.flip-fold-bottom {
+  visibility: hidden;
+  backface-visibility: hidden;
+  z-index: 2;
+}
+.flip-fold-top {
+  transform-origin: bottom;
+}
+.flip-fold-bottom {
+  transform-origin: top;
+}
+.flipping .flip-fold-top,
+.flipping .flip-fold-bottom {
+  visibility: visible;
+}
+.flipping .flip-fold-top {
+  animation: fold-top 0.25s ease-in both;
+}
+.flipping .flip-fold-bottom {
+  animation: fold-bottom 0.25s 0.25s ease-out both;
+}
+@keyframes fold-top {
+  from {
+    transform: rotateX(0);
+  }
+  to {
+    transform: rotateX(-90deg);
+  }
+}
+@keyframes fold-bottom {
+  from {
+    transform: rotateX(90deg);
+  }
+  to {
+    transform: rotateX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .drawer,
+  .drawer-toggle .ico,
+  .seg.slider.ready::before,
+  .ring-arc,
+  .clock .tank-level {
+    transition: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flipping .flip-fold-top,
+  .flipping .flip-fold-bottom {
+    animation: none;
+    visibility: hidden;
   }
 }
 .controls {
@@ -794,6 +1029,48 @@ option {
   min-height: 52px;
   width: 140px;
 }
+.drawer-toggle {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: 600 11px var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.drawer-toggle:hover {
+  color: var(--text);
+}
+.drawer-toggle .ico {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.26s ease;
+}
+.drawer-toggle.closed .ico {
+  transform: rotate(180deg);
+}
+/* Height animates through the grid track, so the content never needs a measured height. */
+.drawer {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 0.28s ease,
+    opacity 0.2s ease;
+}
+.drawer > .settings {
+  min-height: 0;
+  overflow: hidden;
+}
+.drawer.closed {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
 .settings {
   display: flex;
   flex-direction: column;
@@ -801,7 +1078,12 @@ option {
   width: 100%;
   max-width: 440px;
   margin: 0 auto;
-  padding-top: 6px;
+  /* Side padding keeps focus rings from being clipped by the drawer's overflow. */
+  padding: 6px 3px 3px;
+}
+.drawer.closed > .settings {
+  padding-top: 0;
+  padding-bottom: 0;
 }
 .setting {
   display: flex;
@@ -839,6 +1121,31 @@ option {
 }
 .goal:not(.has-goal) .goal-bar {
   display: none;
+}
+/* Private: shown only in your own stats panel. Grey while today has not yet counted. */
+.streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font: 600 13px var(--mono);
+  transition: color 0.2s ease;
+}
+.streak .flame {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.streak.active {
+  color: var(--flame);
+}
+.streak.active .flame {
+  fill: currentColor;
+  fill-opacity: 0.3;
 }
 .summary {
   min-width: 0;
@@ -1338,7 +1645,8 @@ option {
   .page-timer .bar-side:not(.end),
   .page-timer .bar-mid,
   .page-timer .bar .icon-btn,
-  .settings,
+  .drawer,
+  .drawer-toggle,
   .panel,
   .notice {
     display: none !important;

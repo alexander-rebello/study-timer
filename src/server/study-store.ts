@@ -21,12 +21,14 @@ export class StudyStore implements SegmentSink {
   readonly #since: StatementSync;
   readonly #leaderboard: StatementSync;
   readonly #friendsBoard: StatementSync;
+  readonly #first: StatementSync;
 
   constructor(db: DatabaseSync) {
     this.#insert = db.prepare(
       'INSERT INTO study_segments (user_id, room_key, start_ms, end_ms) VALUES (?, ?, ?, ?) RETURNING id',
     );
     this.#update = db.prepare('UPDATE study_segments SET end_ms = ? WHERE id = ?');
+    this.#first = db.prepare('SELECT MIN(start_ms) AS first FROM study_segments WHERE user_id = ?');
     this.#deleteEmpty = db.prepare(
       'DELETE FROM study_segments WHERE id = ? AND end_ms <= start_ms',
     );
@@ -87,6 +89,12 @@ export class StudyStore implements SegmentSink {
       }
       return { startMs: start_ms, endMs: end_ms };
     });
+  }
+
+  /** When the user first studied, or null if they never have. */
+  firstStartMs(userId: number): number | null {
+    const first = this.#first.get(userId)?.first;
+    return typeof first === 'number' ? first : null;
   }
 
   leaderboard(roomKey: string, sinceMs: number, limit: number): LeaderboardRow[] {

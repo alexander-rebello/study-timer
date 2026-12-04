@@ -157,6 +157,10 @@ describe('friends', () => {
       await ada.fetch('/api/leaderboard/board?period=all&tz=UTC&scope=friends'),
     );
     assert.equal(board.scope, 'friends');
+    // Streaks are private: boards carry names and times only.
+    for (const entry of board.entries) {
+      assert.deepEqual(Object.keys(entry).sort(), ['isYou', 'ms', 'nickname', 'rank']);
+    }
     assert.deepEqual(
       board.entries.map((e) => [e.nickname, e.ms, e.isYou]),
       [

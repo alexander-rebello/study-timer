@@ -7,7 +7,8 @@ import type { Session } from './session.ts';
 export function initGoal(session: Session): { refresh: () => void } {
   const panel = byId('goalPanel', HTMLElement);
   const label = byId('goalLabel', HTMLSpanElement);
-  const streak = byId('streakLabel', HTMLSpanElement);
+  const badge = byId('streakBadge', HTMLSpanElement);
+  const streakCount = byId('streakCount', HTMLSpanElement);
   const fill = byId('goalFill', HTMLSpanElement);
   let requestId = 0;
 
@@ -20,7 +21,13 @@ export function initGoal(session: Session): { refresh: () => void } {
         if (id !== requestId) return;
         const progress = goalProgress(goal.todayMs, goal.goalMinutes);
         label.textContent = progress.label;
-        streak.textContent = streakLabel(goal.currentStreak);
+        // The streak is private: only the signed-in user's own panel ever receives it.
+        streakCount.textContent = String(goal.currentStreak);
+        badge.classList.toggle('active', goal.streakActive);
+        badge.setAttribute(
+          'aria-label',
+          `${streakLabel(goal.currentStreak)}${goal.streakActive ? '' : ', study today to keep it'}`,
+        );
         fill.style.width = `${String(progress.percent)}%`;
         fill.classList.toggle('reached', progress.reached);
         panel.classList.toggle('has-goal', goal.goalMinutes !== null);

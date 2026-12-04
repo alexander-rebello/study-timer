@@ -15,6 +15,22 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+export function svgEl<K extends keyof SVGElementTagNameMap>(
+  tag: K,
+  attrs: Readonly<Record<string, string>> = {},
+): SVGElementTagNameMap[K] {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+  return node;
+}
+
+/** Forces pending style changes to apply now, so the next class change runs as a transition. */
+export function flushStyles(node: HTMLElement): void {
+  node.getBoundingClientRect();
+}
+
 export function show(node: HTMLElement, visible: boolean): void {
   node.classList.toggle('hidden', !visible);
 }

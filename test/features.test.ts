@@ -85,9 +85,7 @@ describe('pomodoro rooms', () => {
     assert.equal(server.scheduler.isScheduled('pomo'), false);
     stream.close();
 
-    const history = await json<HistoryResponse>(
-      await ada.fetch('/api/history?granularity=day&tz=UTC'),
-    );
+    const history = await json<HistoryResponse>(await ada.fetch('/api/history?range=month&tz=UTC'));
     assert.equal(
       history.totalMs,
       MIN + 30_000,
@@ -211,6 +209,8 @@ describe('daily goal and streaks', () => {
       goalMinutes: 30,
       todayMs: 10 * MIN,
       currentStreak: 2,
+      // 10 of 30 minutes: yesterday keeps the streak alive, but today has not counted yet.
+      streakActive: false,
       bestStreak: 2,
     });
   });
@@ -220,6 +220,7 @@ describe('daily goal and streaks', () => {
     const result = await goal();
     assert.equal(result.goalMinutes, null);
     assert.equal(result.currentStreak, 3);
+    assert.equal(result.streakActive, true);
   });
 
   it('validates the goal and the whole update atomically', async () => {
@@ -370,8 +371,7 @@ describe('account deletion', () => {
     assert.equal(me.user?.nickname, 'Ada');
     assert.equal(me.settings, null, 'settings do not survive deletion');
     assert.equal(
-      (await json<HistoryResponse>(await again.fetch('/api/history?granularity=day&tz=UTC')))
-        .totalMs,
+      (await json<HistoryResponse>(await again.fetch('/api/history?range=month&tz=UTC'))).totalMs,
       0,
     );
   });

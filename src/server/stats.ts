@@ -1,7 +1,9 @@
 import {
-  HISTORY_BUCKET_COUNT,
+  FIXED_HISTORY_PLANS,
   type Granularity,
   type HistoryBucket,
+  type HistoryPlan,
+  type HistoryRange,
   type LeaderboardPeriod,
 } from '../shared/api.ts';
 
@@ -140,19 +142,45 @@ function previousBucket(key: string, granularity: Granularity): string {
   }
 }
 
-/** Bucket keys covering the most recent buckets, oldest first, ending with the one containing `now`. */
-export function bucketKeys(now: number, granularity: Granularity, timeZone: string): string[] {
+/** Bucket keys for the last `count` buckets, oldest first, ending with the one containing `now`. */
+export function bucketKeys(
+  now: number,
+  { granularity, count }: HistoryPlan,
+  timeZone: string,
+): string[] {
   const keys = [bucketKeyOf(civilDate(now, timeZone), granularity)];
-  while (keys.length < HISTORY_BUCKET_COUNT[granularity]) {
+  while (keys.length < count) {
     keys.unshift(previousBucket(keys[0] ?? '', granularity));
   }
   return keys;
 }
 
+/** All time is monthly while it fits a chart, then yearly. */
+const ALL_TIME_MONTHS_MAX = 36;
+const ALL_TIME_MONTHS_MIN = 12;
+
+/**
+ * Which buckets a range shows. `firstStudyMs` is the person's earliest recorded study time, or
+ * null if they have none; only "all" looks at it.
+ */
+export function historyPlan(
+  range: HistoryRange,
+  now: number,
+  timeZone: string,
+  firstStudyMs: number | null,
+): HistoryPlan {
+  if (range !== 'all') return FIXED_HISTORY_PLANS[range];
+  const today = civilDate(now, timeZone);
+  const first = firstStudyMs === null ? today : civilDate(firstStudyMs, timeZone);
+  const months = (today.y - first.y) * 12 + (today.m - first.m) + 1;
+  if (months > ALL_TIME_MONTHS_MAX) return { granularity: 'year', count: today.y - first.y + 1 };
+  return { granularity: 'month', count: Math.max(ALL_TIME_MONTHS_MIN, months) };
+}
+
 /** Instant at which the oldest history bucket begins; segments ending earlier are irrelevant. */
-export function historyRangeStart(now: number, granularity: Granularity, timeZone: string): number {
-  const oldest = bucketKeys(now, granularity, timeZone)[0] ?? '';
-  return startOfDay(bucketStart(oldest, granularity), timeZone);
+export function historyRangeStart(now: number, plan: HistoryPlan, timeZone: string): number {
+  const oldest = bucketKeys(now, plan, timeZone)[0] ?? '';
+  return startOfDay(bucketStart(oldest, plan.granularity), timeZone);
 }
 
 /** Start of the leaderboard period containing `now`; 0 for all-time. */
@@ -184,14 +212,14 @@ function* splitByDay(segment: Segment, timeZone: string): Generator<[string, num
 
 export function buildHistory(
   segments: readonly Segment[],
-  granularity: Granularity,
+  plan: HistoryPlan,
   timeZone: string,
   now: number,
 ): HistoryBucket[] {
-  const totals = new Map<string, number>(bucketKeys(now, granularity, timeZone).map((k) => [k, 0]));
+  const totals = new Map<string, number>(bucketKeys(now, plan, timeZone).map((k) => [k, 0]));
   for (const segment of segments) {
     for (const [day, ms] of splitByDay(segment, timeZone)) {
-      const key = bucketKeyOf(parseDayKey(day), granularity);
+      const key = bucketKeyOf(parseDayKey(day), plan.granularity);
       const current = totals.get(key);
       if (current !== undefined) totals.set(key, current + ms);
     }

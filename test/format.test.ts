@@ -34,6 +34,13 @@ it('labels history buckets', async () => {
   assert.equal(bucketLabel('2026-03', 'month', 'en-US'), 'Mar');
   assert.equal(bucketLabel('2026', 'year', 'en-US'), '2026');
   assert.equal(bucketTitle('2026-03-02', 'week', 'en-US'), 'Week of March 2, 2026');
+  const { labelStride } = await import('../src/client/format.ts');
+  assert.equal(labelStride('day', 7), 2);
+  assert.equal(labelStride('day', 30), 6);
+  assert.equal(labelStride('week', 26), 5);
+  assert.equal(labelStride('month', 12), 1);
+  assert.equal(labelStride('month', 36), 3);
+  assert.equal(labelStride('year', 6), 1);
   assert.equal(bucketTitle('2026-03', 'month', 'en-US'), 'March 2026');
 });
 

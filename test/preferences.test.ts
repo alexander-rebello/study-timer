@@ -4,6 +4,7 @@ import { Preferences, SETTINGS_KEY, readLocal } from '../src/client/preferences.
 import { isNotifyEnabled, setNotifyEnabled } from '../src/client/settings.ts';
 import type { KeyValueStore } from '../src/client/storage.ts';
 import {
+  CLOCK_STYLES,
   DEFAULT_SETTINGS,
   TIMER_PRESET_LIMIT,
   parseSettings,
@@ -41,6 +42,10 @@ describe('parseSettings', () => {
 
   it('starts with 30, 45 and 60 minutes and no 90', () => {
     assert.deepEqual(DEFAULT_SETTINGS.timerPresets, [30, 45, 60]);
+  });
+
+  it('accepts every watch type', () => {
+    for (const clock of CLOCK_STYLES) assert.equal(parseSettings({ clock }).clock, clock);
   });
 
   it('keeps valid fields when others are broken', () => {

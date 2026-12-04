@@ -89,27 +89,27 @@ SSE needs response buffering disabled and a long read timeout. See [`nginx.conf.
 
 ## HTTP API
 
-| Method   | Path                     | Description                                          |
-| -------- | ------------------------ | ---------------------------------------------------- |
-| `GET`    | `/`, `/:slug`            | App shell (personal timer, group room)               |
-| `GET`    | `/api/events/:slug`      | SSE stream of group room snapshots                   |
-| `POST`   | `/api/room/:slug`        | Apply an action to a group room                      |
-| `GET`    | `/api/private/events`    | SSE stream of your personal room                     |
-| `POST`   | `/api/private/room`      | Apply an action to your personal room                |
-| `GET`    | `/api/new-room`          | A random free-form room name                         |
-| `GET`    | `/api/me`                | Current user and whether accounts are enabled        |
-| `PATCH`  | `/api/me`                | Change nickname or daily goal                        |
-| `PUT`    | `/api/settings`          | Save appearance, alarm and suggestion settings       |
-| `POST`   | `/api/auth/request`      | Email a login code                                   |
-| `POST`   | `/api/auth/verify`       | Exchange email and code for a session cookie         |
-| `POST`   | `/api/auth/logout`       | End the session                                      |
-| `GET`    | `/api/history`           | Your studied time (`granularity`, `tz` query params) |
-| `GET`    | `/api/leaderboard/:slug` | Ranking (`period`, `tz`, `scope=room\|friends`)      |
-| `GET`    | `/api/friends`           | Friends and open requests                            |
-| `POST`   | `/api/friends/request`   | Ask someone (`{nickname}`); asking back accepts      |
-| `POST`   | `/api/friends/accept`    | Accept a request                                     |
-| `DELETE` | `/api/friends`           | Withdraw, decline or remove                          |
-| `GET`    | `/healthz`               | Health check                                         |
+| Method   | Path                     | Description                                     |
+| -------- | ------------------------ | ----------------------------------------------- |
+| `GET`    | `/`, `/:slug`            | App shell (personal timer, group room)          |
+| `GET`    | `/api/events/:slug`      | SSE stream of group room snapshots              |
+| `POST`   | `/api/room/:slug`        | Apply an action to a group room                 |
+| `GET`    | `/api/private/events`    | SSE stream of your personal room                |
+| `POST`   | `/api/private/room`      | Apply an action to your personal room           |
+| `GET`    | `/api/new-room`          | A random free-form room name                    |
+| `GET`    | `/api/me`                | Current user and whether accounts are enabled   |
+| `PATCH`  | `/api/me`                | Change nickname or daily goal                   |
+| `PUT`    | `/api/settings`          | Save appearance, alarm and suggestion settings  |
+| `POST`   | `/api/auth/request`      | Email a login code                              |
+| `POST`   | `/api/auth/verify`       | Exchange email and code for a session cookie    |
+| `POST`   | `/api/auth/logout`       | End the session                                 |
+| `GET`    | `/api/history`           | Your studied time (`range`, `tz` query params)  |
+| `GET`    | `/api/leaderboard/:slug` | Ranking (`period`, `tz`, `scope=room\|friends`) |
+| `GET`    | `/api/friends`           | Friends and open requests                       |
+| `POST`   | `/api/friends/request`   | Ask someone (`{nickname}`); asking back accepts |
+| `POST`   | `/api/friends/accept`    | Accept a request                                |
+| `DELETE` | `/api/friends`           | Withdraw, decline or remove                     |
+| `GET`    | `/healthz`               | Health check                                    |
 
 Shared room streams also send an `event: presence` message listing who is in the room. Writes require `Content-Type: application/json`. Room actions:
 

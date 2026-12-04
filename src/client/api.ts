@@ -2,7 +2,7 @@ import type {
   FriendStatus,
   FriendsResponse,
   GoalResponse,
-  Granularity,
+  HistoryRange,
   HistoryResponse,
   LeaderboardPeriod,
   LeaderboardResponse,
@@ -60,8 +60,8 @@ export async function deleteAccount(email: string): Promise<void> {
   await request('DELETE', '/api/me', { email });
 }
 
-export function fetchHistory(granularity: Granularity): Promise<HistoryResponse> {
-  const query = new URLSearchParams({ granularity, tz: timeZone() });
+export function fetchHistory(range: HistoryRange): Promise<HistoryResponse> {
+  const query = new URLSearchParams({ range, tz: timeZone() });
   return request('GET', `/api/history?${query.toString()}`);
 }
 
