@@ -46,18 +46,19 @@ export class StudyStore implements SegmentSink {
        ORDER BY ms DESC, u.nickname
        LIMIT ?`,
     );
-    // You and your accepted friends, ranked by everything studied in the period.
+    // You and your accepted friends, ranked by everything studied in the period. Unlike the room
+    // board, people with no time stay listed (as zero) so the board always shows who is on it.
     this.#friendsBoard = db.prepare(
-      `SELECT u.id AS user_id, u.nickname AS nickname, SUM(s.end_ms - MAX(s.start_ms, ?)) AS ms
-       FROM study_segments s JOIN users u ON u.id = s.user_id
-       WHERE s.end_ms > ?
-         AND (s.user_id = ?
-           OR s.user_id IN (
-             SELECT addressee_id FROM friendships WHERE requester_id = ? AND status = 'accepted'
-             UNION
-             SELECT requester_id FROM friendships WHERE addressee_id = ? AND status = 'accepted'))
+      `SELECT u.id AS user_id, u.nickname AS nickname,
+              COALESCE(SUM(s.end_ms - MAX(s.start_ms, ?)), 0) AS ms
+       FROM users u
+       LEFT JOIN study_segments s ON s.user_id = u.id AND s.end_ms > ?
+       WHERE u.id = ?
+         OR u.id IN (
+           SELECT addressee_id FROM friendships WHERE requester_id = ? AND status = 'accepted'
+           UNION
+           SELECT requester_id FROM friendships WHERE addressee_id = ? AND status = 'accepted')
        GROUP BY u.id
-       HAVING ms > 0
        ORDER BY ms DESC, u.nickname
        LIMIT ?`,
     );

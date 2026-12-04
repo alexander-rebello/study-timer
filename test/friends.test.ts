@@ -183,6 +183,33 @@ describe('friends', () => {
     assert.equal((await ada.fetch('/api/leaderboard/board?period=all&tz=UTC&scope=x')).status, 400);
   });
 
+  it('lists friends and you with zero when nobody studied in the period', async () => {
+    const quiet = await startServer({ startMs: NOON });
+    after(() => quiet.stop());
+    const ada = await person(quiet, 'Ada8');
+    const bob = await person(quiet, 'Bob8');
+    const eve = await person(quiet, 'Eve8');
+    await study(quiet, eve, 'quiet', 5);
+    await study(quiet, ada, 'quiet', 5);
+    await study(quiet, bob, 'quiet', 5);
+    await ada.json('POST', '/api/friends/request', { nickname: 'Bob8' });
+    await bob.json('POST', '/api/friends/accept', { nickname: 'Ada8' });
+    // Past midnight UTC, so nothing counts as today any more.
+    quiet.advance(36 * 60 * MIN);
+    const board = async (who: Browser): Promise<[string, number][]> =>
+      (
+        await json<LeaderboardResponse>(
+          await who.fetch('/api/leaderboard/quiet?period=day&tz=UTC&scope=friends'),
+        )
+      ).entries.map((e): [string, number] => [e.nickname, e.ms]);
+
+    assert.deepEqual(await board(ada), [
+      ['Ada8', 0],
+      ['Bob8', 0],
+    ]);
+    assert.deepEqual(await board(eve), [['Eve8', 0]]);
+  });
+
   it('removes friendships with the account', async () => {
     const ada = await person(server, 'Ada7');
     const bob = await person(server, 'Bob7');

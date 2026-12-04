@@ -27,7 +27,7 @@ The root URL (`/`) is your **personal timer**: private to you, and shared across
 
 Time counts while you are **signed in**, **connected to the room** and its **timer is running** (in Pomodoro mode, only during focus phases), from the moment you joined. Someone who joins 10 minutes into a session is credited for what remains. Pausing, resetting or leaving stops the clock.
 
-**Leaderboards** list everyone who has studied in that room at least once, ranked by their _total_ study time in the chosen period across all rooms, personal timer included. Joining a room therefore shows your overall total, under your nickname, to anyone who opens that room's leaderboard.
+**Leaderboards** list everyone who has studied in that room at least once, ranked by their _total_ study time today across all rooms, personal timer included. Joining a room therefore shows your overall total, under your nickname, to anyone who opens that room's leaderboard.
 
 **Streaks**: a day counts when you reach your daily goal (any studied minute counts if you have no goal). A streak stays alive through today if yesterday counted.
 

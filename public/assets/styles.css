@@ -701,10 +701,7 @@ option {
 }
 .controls .btn {
   min-height: 52px;
-  min-width: 112px;
-}
-.controls .primary {
-  min-width: 160px;
+  width: 140px;
 }
 .settings {
   display: flex;
@@ -759,8 +756,9 @@ option {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Capped so a tall panel does not stretch a handful of bars into a wall. */
 .chart-wrap {
-  flex: 1;
+  flex: 0 1 200px;
   min-height: 80px;
   position: relative;
 }
@@ -976,16 +974,6 @@ option {
 .head-tools {
   display: flex;
   align-items: center;
-}
-/* A thin pipe shows that the view switch and the time range are separate controls. */
-.mini-seg:not(.hidden) + .range-select {
-  /* The buttons carry 6px of padding, so 2px more makes 8px on each side of the pipe. */
-  margin-left: 2px;
-  padding-left: 8px;
-  border-left: 1px solid var(--line);
-  /* Left-aligned so the gap after the pipe stays 8px whichever period is shown. */
-  text-align: left;
-  border-radius: 0 6px 6px 0;
 }
 
 /* ---- Panels: room ---- */
@@ -1256,7 +1244,7 @@ option {
   }
   .controls .btn {
     min-height: 44px;
-    min-width: 96px;
+    width: 120px;
     background: none;
   }
   .controls .primary {

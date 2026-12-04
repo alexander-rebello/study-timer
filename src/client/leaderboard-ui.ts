@@ -1,10 +1,4 @@
-import {
-  LEADERBOARD_PERIODS,
-  LEADERBOARD_SCOPES,
-  type LeaderboardEntry,
-  type LeaderboardPeriod,
-  type LeaderboardScope,
-} from '../shared/api.ts';
+import { LEADERBOARD_SCOPES, type LeaderboardEntry, type LeaderboardScope } from '../shared/api.ts';
 import { fetchLeaderboard } from './api.ts';
 import { byId, el, initSegmented, show } from './dom.ts';
 import type { FriendButtonFactory } from './friend-ui.ts';
@@ -27,7 +21,6 @@ export function initLeaderboard(
   friendButton: FriendButtonFactory,
 ): void {
   const scopeTabs = byId('boardScope', HTMLDivElement);
-  const periodSelect = byId('leaderboardPeriod', HTMLSelectElement);
   const tools = byId('boardTools', HTMLDivElement);
   const board = byId('boardRoom', HTMLDivElement);
   const join = byId('joinSection', HTMLDivElement);
@@ -36,7 +29,6 @@ export function initLeaderboard(
   const hint = byId('leaderboardHint', HTMLParagraphElement);
   const error = byId('leaderboardError', HTMLParagraphElement);
 
-  let period: LeaderboardPeriod = 'day';
   let scope: LeaderboardScope = 'room';
   let timer: number | null = null;
   let requestId = 0;
@@ -68,13 +60,13 @@ export function initLeaderboard(
         return item;
       }),
     );
+    // The friends board always lists you, so its hint depends on having friends, not on rows.
+    const noFriends = !friends.entries.some((e) => e.status === 'friend');
     empty.textContent =
       scope === 'friends'
-        ? friends.entries.some((e) => e.status === 'friend')
-          ? 'None of your friends studied in this period.'
-          : 'Hover a name in a room and choose Add to make friends.'
+        ? 'Hover a name in a room and choose Add to make friends.'
         : 'Nobody has studied here yet.';
-    show(empty, entries.length === 0);
+    show(empty, scope === 'friends' ? noFriends : entries.length === 0);
   };
 
   /** On the personal timer the room view is the join form; friends always show the ranking. */
@@ -88,7 +80,7 @@ export function initLeaderboard(
     if (joinMode()) return;
     const id = ++requestId;
     // Friends rank across all rooms, so the room name is not used there.
-    fetchLeaderboard(slug ?? 'friends', period, scope)
+    fetchLeaderboard(slug ?? 'friends', 'day', scope)
       .then((data) => {
         if (id !== requestId) return;
         error.textContent = '';
@@ -131,12 +123,6 @@ export function initLeaderboard(
 
   show(tools, true);
   applyView();
-  periodSelect.addEventListener('change', () => {
-    const value = LEADERBOARD_PERIODS.find((p) => p === periodSelect.value);
-    if (value === undefined) return;
-    period = value;
-    load();
-  });
   window.addEventListener('resize', () => {
     if (panels.isOpen('right')) draw();
   });
