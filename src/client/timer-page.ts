@@ -14,6 +14,7 @@ import {
 } from '../shared/settings.ts';
 import { newRoomSlug, RoomStream, saveSettings, sendAction, type RoomTarget } from './api.ts';
 import { Alarm } from './audio.ts';
+import { shouldReload } from './build.ts';
 import { byId, initSegmented, show } from './dom.ts';
 import { Notice } from './notice.ts';
 import { createClock, type Readout } from './clock.ts';
@@ -34,11 +35,16 @@ import { initPomodoro } from './pomodoro-ui.ts';
 import { initPresence } from './presence-ui.ts';
 import { Session } from './session.ts';
 import { isNotifyEnabled } from './settings.ts';
-import { safeSet } from './storage.ts';
+import { safeGet, safeSet } from './storage.ts';
 
 const TICK_MS = 200;
 const MS_PER_MIN = 60_000;
 const GOAL_REFRESH_MS = 60_000;
+const RELOAD_KEY = 'study_timer_reloaded_at';
+
+/** The build the server stamped into this page shell. */
+const loadedBuild = (): string =>
+  document.querySelector<HTMLMetaElement>('meta[name="build"]')?.content ?? '';
 
 const els = {
   connDot: byId('connDot', HTMLSpanElement),
@@ -116,6 +122,7 @@ let room: RoomSnapshot = {
   focusMs: DEFAULT_FOCUS_MS,
   breakMs: DEFAULT_BREAK_MS,
   cycle: 0,
+  version: loadedBuild(),
 };
 /** Server clock minus local clock, so every client counts down against the same reference. */
 let clockOffset = 0;
@@ -256,8 +263,22 @@ const presence = initPresence(target !== null, friendButton, () => session.user?
 friends.onChange(presence.refresh);
 session.onChange(presence.refresh);
 
+/** A deploy replaces the files under an open tab; reload so the old client never reads new snapshots. */
+function reloadIfStale(served: string): boolean {
+  const lastRaw = safeGet(sessionStorage, RELOAD_KEY);
+  const last = lastRaw === null ? null : Number(lastRaw);
+  const now = Date.now();
+  if (!shouldReload(loadedBuild(), served, Number.isFinite(last) ? last : null, now)) {
+    return false;
+  }
+  safeSet(sessionStorage, RELOAD_KEY, String(now));
+  location.reload();
+  return true;
+}
+
 let snapshotSeen = false;
 function applySnapshot(next: RoomSnapshot): void {
+  if (reloadIfStale(next.version)) return;
   const previous = room;
   const restarted = finished;
   clockOffset = next.serverNow - Date.now();

@@ -114,6 +114,8 @@ describe('group rooms', () => {
     assert.equal(snapshot.slug, 'ghost-room');
     assert.equal(snapshot.status, 'idle');
     assert.equal(typeof snapshot.serverNow, 'number');
+    assert.equal(typeof snapshot.version, 'string');
+    assert.notEqual(snapshot.version, '');
     assert.equal(server.store.load('ghost-room'), undefined);
   });
 

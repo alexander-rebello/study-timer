@@ -32,6 +32,8 @@ export interface RoomRuntimeDeps {
   scheduler: Scheduler;
   clock: () => number;
   roomTtlMs: number;
+  /** Build fingerprint of the static files being served. */
+  version: string;
 }
 
 /**
@@ -66,6 +68,7 @@ export class RoomRuntime {
       focusMs: room.focusMs,
       breakMs: room.breakMs,
       cycle: room.cycle,
+      version: this.#d.version,
     };
   }
 

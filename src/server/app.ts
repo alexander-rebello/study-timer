@@ -106,7 +106,7 @@ export function createApp(options: AppOptions): App {
   const auth = options.mailer
     ? new AuthService({ store: options.users, mailer: options.mailer, now: clock })
     : null;
-  const { index, assets, rootFiles } = loadStatic(options.staticDir);
+  const { index, assets, rootFiles, version } = loadStatic(options.staticDir);
   let lastFlush = 0;
 
   const deps: RouteDeps = {
@@ -127,6 +127,7 @@ export function createApp(options: AppOptions): App {
       scheduler: options.scheduler ?? createTimeoutScheduler(),
       clock,
       roomTtlMs: options.roomTtlMs ?? DEFAULT_ROOM_TTL_MS,
+      version,
     }),
     index,
     requestLimiter: new RateLimiter(options.authRateLimits?.request ?? 10, HOUR_MS),

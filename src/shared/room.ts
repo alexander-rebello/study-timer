@@ -20,6 +20,8 @@ export interface RoomSnapshot {
   breakMs: number;
   /** Completed focus sessions since the Pomodoro cycle was started or reset. */
   cycle: number;
+  /** Build the server is serving; a tab running another build reloads itself. */
+  version: string;
 }
 
 export type RoomAction =
