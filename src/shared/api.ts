@@ -25,6 +25,8 @@ export interface MeResponse {
   authEnabled: boolean;
   /** Saved preferences of the signed-in user; null before they first save any. */
   settings: UserSettings | null;
+  /** The build the server is running; pages without a live stream compare it with their own. */
+  version: string;
 }
 
 export const GRANULARITIES = ['day', 'week', 'month', 'year'] as const;

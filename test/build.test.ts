@@ -16,6 +16,10 @@ describe('shouldReload', () => {
     assert.equal(shouldReload('__BUILD_VERSION__', 'new', null, 1_000), false);
   });
 
+  it('ignores an empty served version, which means the lookup failed', () => {
+    assert.equal(shouldReload('old', '', null, 1_000), false);
+  });
+
   it('does not reload in a loop when the mismatch survives a reload', () => {
     assert.equal(shouldReload('old', 'new', 1_000, 1_000 + RELOAD_COOLDOWN_MS - 1), false);
     assert.equal(shouldReload('old', 'new', 1_000, 1_000 + RELOAD_COOLDOWN_MS), true);

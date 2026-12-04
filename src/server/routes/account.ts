@@ -29,6 +29,7 @@ export function accountRoutes(d: RouteDeps): Route[] {
         user: user ? userInfo(user) : null,
         authEnabled: d.auth !== null,
         settings: user?.settings ?? null,
+        version: d.version,
       };
       sendJson(res, 200, body);
       return Promise.resolve();

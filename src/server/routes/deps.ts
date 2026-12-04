@@ -24,6 +24,8 @@ export interface RouteDeps {
   hub: SseHub;
   rooms: RoomRuntime;
   index: StaticFile;
+  /** Fingerprint of the served client files. */
+  version: string;
   requestLimiter: RateLimiter;
   verifyLimiter: RateLimiter;
   streamLimiter: ConnectionLimiter;

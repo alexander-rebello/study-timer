@@ -4,7 +4,7 @@ import { getMe } from './api.ts';
 
 /** Who is signed in. Pages react to changes through `onChange`. */
 export class Session {
-  #state: MeResponse = { user: null, authEnabled: false, settings: null };
+  #state: MeResponse = { user: null, authEnabled: false, settings: null, version: '' };
   readonly #listeners: (() => void)[] = [];
 
   get user(): UserInfo | null {
@@ -20,6 +20,11 @@ export class Session {
     return this.#state.authEnabled;
   }
 
+  /** The server's build as of the last refresh; empty when it could not be reached. */
+  get version(): string {
+    return this.#state.version;
+  }
+
   onChange(listener: () => void): void {
     this.#listeners.push(listener);
   }
@@ -28,7 +33,7 @@ export class Session {
     try {
       this.#state = await getMe();
     } catch {
-      this.#state = { user: null, authEnabled: false, settings: null };
+      this.#state = { user: null, authEnabled: false, settings: null, version: '' };
     }
     this.#emit();
   }

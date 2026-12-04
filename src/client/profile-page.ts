@@ -8,6 +8,7 @@ import {
   verifyLoginCode,
 } from './api.ts';
 import { Alarm } from './audio.ts';
+import { reloadIfStale } from './build-reload.ts';
 import { byId, el, initSegmented, show } from './dom.ts';
 import { FriendsModel } from './friends.ts';
 import { paginate } from './pager.ts';
@@ -110,6 +111,7 @@ function render(): void {
   }
 }
 session.onChange(() => {
+  if (reloadIfStale(session.version)) return;
   prefs.adopt(session.user !== null, session.settings);
   if (session.user === null) friends.clear();
   else loadFriends();
@@ -378,3 +380,11 @@ els.notifyToggle.addEventListener('change', () => {
 initPwa(els.installBtn);
 render();
 void session.refresh();
+
+// The page opens no stream, so a tab left open across a deploy only learns about it when asked.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') void session.refresh();
+});
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted) void session.refresh();
+});

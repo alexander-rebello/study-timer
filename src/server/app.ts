@@ -130,6 +130,7 @@ export function createApp(options: AppOptions): App {
       version,
     }),
     index,
+    version,
     requestLimiter: new RateLimiter(options.authRateLimits?.request ?? 10, HOUR_MS),
     verifyLimiter: new RateLimiter(options.authRateLimits?.verify ?? 30, HOUR_MS),
     streamLimiter: new ConnectionLimiter(options.maxStreamsPerIp ?? DEFAULT_STREAMS_PER_IP),

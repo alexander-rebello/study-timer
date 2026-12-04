@@ -107,6 +107,16 @@ describe('group rooms', () => {
   });
   after(() => server.stop());
 
+  it('reports the running build on /api/me so pages without a stream can detect a deploy', async () => {
+    const me = (await (await http.fetch('/api/me')).json()) as MeResponse;
+    assert.equal(typeof me.version, 'string');
+    assert.notEqual(me.version, '');
+    const sub = await http.subscribe('/api/events/ghost-room');
+    const snapshot = await sub.next();
+    sub.close();
+    assert.equal(me.version, snapshot.version);
+  });
+
   it('sends the current state on connect without persisting unseen rooms', async () => {
     const sub = await http.subscribe('/api/events/ghost-room');
     const snapshot = await sub.next();
@@ -239,7 +249,12 @@ describe('accounts', () => {
   it('registers and signs in with an emailed code, then supports logout', async () => {
     const browser = new Browser(server.base);
     const anonymous = (await (await browser.fetch('/api/me')).json()) as MeResponse;
-    assert.deepEqual(anonymous, { user: null, authEnabled: true, settings: null });
+    assert.deepEqual(anonymous, {
+      user: null,
+      authEnabled: true,
+      settings: null,
+      version: anonymous.version,
+    });
 
     await browser.signIn(server, 'Eve@Example.com');
     const me = (await (await browser.fetch('/api/me')).json()) as MeResponse;
@@ -327,7 +342,8 @@ describe('accounts', () => {
     try {
       const browser = new Browser(plain.base);
       const me = (await (await browser.fetch('/api/me')).json()) as MeResponse;
-      assert.deepEqual(me, { user: null, authEnabled: false, settings: null });
+      assert.deepEqual(me, { user: null, authEnabled: false, settings: null, version: me.version });
+      assert.notEqual(me.version, '');
       assert.equal(
         (await browser.json('POST', '/api/auth/request', { email: 'a@example.com' })).status,
         503,
