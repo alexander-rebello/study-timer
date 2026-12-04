@@ -22,8 +22,13 @@ export const CLOCK_LABELS: Readonly<Record<ClockStyle, string>> = {
 
 export const PALETTE_LABELS: Readonly<Record<PaletteId, string>> = {
   amber: 'Amber',
-  mint: 'Mint',
-  ice: 'Ice',
+  gold: 'Gold',
+  coral: 'Coral',
   rose: 'Rose',
   violet: 'Violet',
+  ice: 'Ice',
+  teal: 'Teal',
+  mint: 'Mint',
+  lime: 'Lime',
+  mono: 'Mono',
 };

@@ -334,10 +334,15 @@
             <span class="label">Watch</span>
             <select id="clockSelect" aria-label="Watch type"></select>
           </label>
-          <label class="theme-row">
+          <div class="theme-row">
             <span class="label">Palette</span>
-            <select id="paletteSelect" aria-label="Color palette"></select>
-          </label>
+            <div
+              id="paletteSwatches"
+              class="swatches"
+              role="group"
+              aria-label="Color palette"
+            ></div>
+          </div>
           <div class="theme-row">
             <span class="label">Theme</span>
             <div id="themeTabs" class="seg" role="group" aria-label="Theme">

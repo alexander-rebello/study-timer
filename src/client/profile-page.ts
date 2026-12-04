@@ -39,7 +39,7 @@ const els = {
   notifyToggle: byId('notifyToggle', HTMLInputElement),
   themeTabs: byId('themeTabs', HTMLDivElement),
   clockSelect: byId('clockSelect', HTMLSelectElement),
-  paletteSelect: byId('paletteSelect', HTMLSelectElement),
+  paletteSwatches: byId('paletteSwatches', HTMLDivElement),
   installBtn: byId('installBtn', HTMLButtonElement),
   friendsCard: byId('friendsCard', HTMLElement),
   friendsList: byId('friendsList', HTMLUListElement),
@@ -290,12 +290,24 @@ function labelled<T extends string>(
   select.replaceChildren(...values.map((v) => new Option(labels[v], v)));
 }
 labelled(els.clockSelect, CLOCK_STYLES, CLOCK_LABELS);
-labelled(els.paletteSelect, PALETTES, PALETTE_LABELS);
+// Each swatch carries data-palette, so the stylesheet paints it with that palette's own accent.
+els.paletteSwatches.replaceChildren(
+  ...PALETTES.map((id) => {
+    const swatch = el('button', 'swatch');
+    swatch.type = 'button';
+    swatch.dataset.palette = id;
+    swatch.title = PALETTE_LABELS[id];
+    swatch.setAttribute('aria-label', PALETTE_LABELS[id]);
+    return swatch;
+  }),
+);
 
 function showSettings(settings: UserSettings): void {
   els.soundToggle.checked = settings.sound;
   els.clockSelect.value = settings.clock;
-  els.paletteSelect.value = settings.palette;
+  els.paletteSwatches.querySelectorAll<HTMLButtonElement>('[data-palette]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.palette === settings.palette));
+  });
   els.themeTabs.querySelectorAll<HTMLButtonElement>('[data-theme-choice]').forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.themeChoice === settings.theme));
   });
@@ -320,9 +332,8 @@ els.clockSelect.addEventListener('change', () => {
   if (clock !== undefined) prefs.update((s) => ({ ...s, clock }));
 });
 
-els.paletteSelect.addEventListener('change', () => {
-  const palette = PALETTES.find((p) => p === els.paletteSelect.value);
-  if (palette !== undefined) prefs.update((s) => ({ ...s, palette }));
+initSegmented(els.paletteSwatches, 'palette', PALETTES, (palette) => {
+  prefs.update((s) => ({ ...s, palette }));
 });
 
 initSegmented(els.themeTabs, 'theme-choice', THEMES, (theme) => {

@@ -39,7 +39,12 @@
   --row: 40px;
   --control: 44px;
 }
-:root[data-palette='mint'] {
+/* Amber is the :root default; restating it lets its swatch show amber while another palette is active. */
+[data-palette='amber'] {
+  --accent-dark: #ffab2e;
+  --accent-light: #b05a00;
+}
+[data-palette='mint'] {
   --accent-dark: #4ade9a;
   --accent-light: #0b7a4f;
   --ink-light: #10211a;
@@ -57,7 +62,7 @@
   --text-light: #14261c;
   --muted-light: #50705e;
 }
-:root[data-palette='ice'] {
+[data-palette='ice'] {
   --accent-dark: #6cc4ff;
   --accent-light: #0a67a8;
   --ink-light: #0f1c26;
@@ -75,7 +80,7 @@
   --text-light: #121f2c;
   --muted-light: #4f6a82;
 }
-:root[data-palette='rose'] {
+[data-palette='rose'] {
   --accent-dark: #ff7a9c;
   --accent-light: #b3254f;
   --ink-light: #261016;
@@ -91,7 +96,7 @@
   --text-light: #2a1218;
   --muted-light: #7c525b;
 }
-:root[data-palette='violet'] {
+[data-palette='violet'] {
   --accent-dark: #b49cff;
   --accent-light: #5b3fc0;
   --ink-light: #171226;
@@ -106,6 +111,92 @@
   --line-light: #d3cde6;
   --text-light: #1d1830;
   --muted-light: #615a80;
+}
+[data-palette='gold'] {
+  --accent-dark: #ffd84a;
+  --accent-light: #8a6a00;
+  --ink-light: #221b06;
+  --glow-rgb: 255 216 74;
+  --break-dark: #6cc4ff;
+  --break-light: #0a67a8;
+  --bg-dark: #100d05;
+  --panel-dark: #1b160a;
+  --line-dark: #332a12;
+  --text-dark: #f3ecd2;
+  --muted-dark: #a39673;
+  --bg-light: #f6f1df;
+  --panel-light: #fbf8ee;
+  --line-light: #e4dcbc;
+  --text-light: #261f08;
+  --muted-light: #76693f;
+}
+[data-palette='coral'] {
+  --accent-dark: #ff8a5c;
+  --accent-light: #b83f12;
+  --ink-light: #261208;
+  --glow-rgb: 255 138 92;
+  --bg-dark: #110a07;
+  --panel-dark: #1d120d;
+  --line-dark: #35201a;
+  --text-dark: #f5e2d9;
+  --muted-dark: #a58070;
+  --bg-light: #f7ede8;
+  --panel-light: #fcf6f3;
+  --line-light: #e6d0c6;
+  --text-light: #2a150d;
+  --muted-light: #7c5a4b;
+}
+[data-palette='teal'] {
+  --accent-dark: #2dd4d4;
+  --accent-light: #0a7080;
+  --ink-light: #0e1f22;
+  --glow-rgb: 45 212 212;
+  --break-dark: #ffc15a;
+  --break-light: #9a5b00;
+  --bg-dark: #060f10;
+  --panel-dark: #0c1a1c;
+  --line-dark: #17302f;
+  --text-dark: #d8f0f0;
+  --muted-dark: #72979a;
+  --bg-light: #e6f2f3;
+  --panel-light: #f3fafa;
+  --line-light: #bfdadd;
+  --text-light: #102427;
+  --muted-light: #4a7075;
+}
+[data-palette='lime'] {
+  --accent-dark: #b6f23c;
+  --accent-light: #4d7a00;
+  --ink-light: #151f08;
+  --glow-rgb: 182 242 60;
+  --break-dark: #b49cff;
+  --break-light: #5b3fc0;
+  --bg-dark: #0a0e06;
+  --panel-dark: #12180b;
+  --line-dark: #232d14;
+  --text-dark: #e8f0d8;
+  --muted-dark: #8b9a74;
+  --bg-light: #eff3e3;
+  --panel-light: #f8faf1;
+  --line-light: #d6dfc0;
+  --text-light: #1c2410;
+  --muted-light: #5f6e48;
+}
+[data-palette='mono'] {
+  --accent-dark: #e6e6e6;
+  --accent-light: #3d3d3d;
+  --ink-light: #161616;
+  --glow-rgb: 230 230 230;
+  --bg-dark: #0a0a0a;
+  --panel-dark: #141414;
+  --line-dark: #2a2a2a;
+  --text-dark: #ececec;
+  --muted-dark: #8a8a8a;
+  --bg-light: #f0f0f0;
+  --panel-light: #fafafa;
+  --line-light: #d8d8d8;
+  --text-light: #1a1a1a;
+  --muted-light: #666666;
 }
 :root[data-theme='light'] {
   color-scheme: light;
@@ -1146,6 +1237,33 @@ option {
 .theme-row .seg,
 .theme-row select {
   flex: 1;
+}
+/* Two rows of five keep every swatch a comfortable touch target at 320px. */
+.swatches {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+.swatch {
+  height: 26px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  /* Shown in the current theme's flavour of the palette's accent. */
+  background: var(--accent-dark);
+  cursor: pointer;
+}
+:root[data-theme='light'] .swatch {
+  background: var(--accent-light);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) .swatch {
+    background: var(--accent-light);
+  }
+}
+.swatch[aria-pressed='true'] {
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 2px var(--bg);
 }
 .danger-row {
   display: flex;

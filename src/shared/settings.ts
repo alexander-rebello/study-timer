@@ -6,7 +6,18 @@ export const CLOCK_STYLES = ['led', 'analog'] as const;
 export type ClockStyle = (typeof CLOCK_STYLES)[number];
 
 /** Each palette defines an accent for both the dark and the light theme. */
-export const PALETTES = ['amber', 'mint', 'ice', 'rose', 'violet'] as const;
+export const PALETTES = [
+  'amber',
+  'gold',
+  'coral',
+  'rose',
+  'violet',
+  'ice',
+  'teal',
+  'mint',
+  'lime',
+  'mono',
+] as const;
 export type PaletteId = (typeof PALETTES)[number];
 
 export interface PomodoroPreset {

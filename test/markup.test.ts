@@ -41,3 +41,15 @@ it('every element the client looks up exists in index.html with the expected typ
   }
   assert.ok(checked > 30, 'expected to check the client lookups');
 });
+
+/** A palette without CSS silently renders with the :root defaults and a swatch of the wrong color. */
+it('every palette has a stylesheet block that defines its accent for both themes', async () => {
+  const { PALETTES } = await import('../src/shared/settings.ts');
+  const css = fs.readFileSync('public/assets/styles.css', 'utf8');
+  for (const id of PALETTES) {
+    const block = new RegExp(`\\[data-palette='${id}'\\]\\s*\\{([^}]*)\\}`).exec(css)?.[1];
+    assert.ok(block, `styles.css has no block for palette ${id}`);
+    assert.match(block, /--accent-dark:/, `${id} lacks --accent-dark`);
+    assert.match(block, /--accent-light:/, `${id} lacks --accent-light`);
+  }
+});
