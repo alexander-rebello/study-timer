@@ -13,6 +13,15 @@ describe('layoutDots', () => {
     assert.equal(layoutDots('04:05').cols, 4 * DOT_COLS + 1 + 4);
   });
 
+  it('fills the spacing between glyphs with dots that never light', () => {
+    const { dots } = layoutDots('1:2');
+    // Glyph columns 0-4, gap 5, colon 6, gap 7, glyph 8-12.
+    const gaps = dots.filter((d) => d.col === 5 || d.col === 7);
+    assert.equal(gaps.length, 2 * DOT_ROWS);
+    assert.ok(gaps.every((d) => !d.on));
+    assert.equal(dots.length, 13 * DOT_ROWS);
+  });
+
   it('lights the expected dots for a digit', () => {
     const lit = layoutDots('1').dots.filter((d) => d.on);
     assert.equal(lit.length, 10);
